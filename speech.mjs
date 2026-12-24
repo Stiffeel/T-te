@@ -27,11 +27,13 @@ export async function azure({region,key,voice},text){
  const url='https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1'
  let r,bytes
  try{
- r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+ // workerd 2025-10-01 accepts manual/follow only. Never forward the Speech key.
+ r=await fetch(url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),
  headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-48kbitrate-mono-mp3','User-Agent':'Tote'},
  body:'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="kk-KZ"><voice xml:lang="kk-KZ" name="'+voice+'">'+text+'</voice></speak>'})
  if(r.ok)bytes=Buffer.from(await r.arrayBuffer())
  }catch(e){throw Error(['AbortError','TimeoutError'].includes(e.name)?'timeout':'network')}
+ if(r.status>=300&&r.status<400)throw Error('network')
  if(!r.ok)throw Error('azure-'+r.status)
  if(!bytes.length)throw Error('empty')
  // Some gateways use application/octet-stream for MP3. Verify ID3 or an MPEG frame.
