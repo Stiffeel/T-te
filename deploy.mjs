@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync,mkdirSync,unlinkSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
 import {createHash,randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -6,13 +6,11 @@ import {createInterface} from 'node:readline/promises'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const check=process.argv.includes('--check')
-function run(command){
+function run(command,output){
  return new Promise((resolve,reject)=>{
- const child=spawn(command,{shell:true,stdio:['inherit','pipe','inherit'],env:{...process.env,NO_COLOR:'1',WRANGLER_SEND_METRICS:'false'}})
- let log=''
- child.stdout.on('data',chunk=>{process.stdout.write(chunk);log+=chunk})
+ const child=spawn(command,{shell:true,stdio:'inherit',env:{...process.env,WRANGLER_OUTPUT_FILE_PATH:output,NO_COLOR:'1',WRANGLER_SEND_METRICS:'false'}})
  child.on('error',reject)
- child.on('close',code=>code===0?resolve(log):reject(Error('部署工具未完成，请保留窗口中的报错。')))
+ child.on('close',code=>code===0?resolve():reject(Error('部署工具未完成，请保留窗口中的报错。')))
  })
 }
 async function main(){
@@ -30,16 +28,18 @@ async function main(){
  let answer
  try{answer=await rl.question('按回车继续，输入 N 退出。')}finally{rl.close()}
  if(answer.trim())return
- console.log('请在浏览器中登录 Cloudflare，并允许 Wrangler 访问。')
- await run(cli+' login')
+ console.log('将复用 Cloudflare 登录。若询问注册 workers.dev 子域名，请输入 Y，再按提示取一个名字。')
  mkdirSync('.wrangler',{recursive:true})
  const file='.wrangler/setup-'+randomBytes(8).toString('hex')+'.json'
- let log
+ const output=file+'.jsonl'
+ let log=''
  writeFileSync(file,JSON.stringify({TOTE_TOKENS:token}),{flag:'wx',mode:0o600})
- try{log=await run(cli+' deploy --name '+name+' --secrets-file '+file)}
- finally{unlinkSync(file)}
- const url=log.match(/https:\/\/[a-z0-9.-]+\.workers\.dev\b/i)?.[0]
- if(!url)throw Error('请查看上面 Cloudflare 输出的部署地址。')
+ try{
+ await run(cli+' deploy --name '+name+' --secrets-file '+file,output)
+ try{log=readFileSync(output,'utf8')}catch{}
+ }finally{rmSync(file,{force:true});rmSync(output,{force:true})}
+ const url=log.match(new RegExp('https://'+name+'[.][a-z0-9-]+[.]workers[.]dev\\b','i'))?.[0]
+ if(!url){console.log('部署命令已完成，请查看上方的 workers.dev 服务地址。');return}
  console.log('正在检查服务，请稍等。')
  for(let i=0;i<12;i++){
  try{
