@@ -1,3 +1,21 @@
+function speechNotice(code){
+ return ({
+ 'azure-400':'Azure 400 · 合成参数或发音人不受支持，请换另一位发音人。',
+ 'azure-401':'Azure 401 · 请核对同一语音资源的 KEY 1 或 KEY 2 与区域短名。',
+ 'azure-403':'Azure 403 · 访问被拒绝，请检查资源的网络限制和密钥认证设置。',
+ 'azure-404':'Azure 404 · 未找到对应服务，请核对区域。',
+ 'azure-415':'Azure 415 · 合成请求格式不受支持。',
+ 'azure-429':'Azure 429 · 语音服务限流或额度不足，稍后再试或换发音人。',
+ timeout:'服务端连接 Azure 超时，请稍后重试。',
+ network:'服务端无法连接 Azure，请核对区域与网络。',
+ empty:'Azure 返回了空音频。',
+ 'not-audio':'Azure 返回的内容不是可识别的 MP3。',
+ 'quota-store':'无法读取服务端字符额度，请检查数据库。',
+ encryption:'合成成功，密钥加密失败，请检查后端版本。',
+ storage:'合成成功，配置写入失败，请检查数据库。',
+ limit:'已达到 Töte 今日字符上限。'
+ })[code]||(/^azure-[45]\d\d$/.test(code)?'Azure 返回 '+code.slice(6)+'，请稍后重试。':'')
+}
 prefs.autoplay??=true
 const available=new Set(),clips=new Map(),speaker=new Audio()
 let unblock=null
@@ -43,7 +61,8 @@ async function changeVoice(remove){
  try{
  const r=await apiRequest('/speech',{method:remove?'DELETE':'PUT',headers:{...auth(),'Content-Type':'application/json'},body,signal:AbortSignal.timeout(16000)})
  if(!r.ok){
- const {reason}=await r.json()
+ const {reason,code}=await r.json()
+ if(speechNotice(code))throw Error(speechNotice(code))
  throw Error(({credentials:'Azure 拒绝此密钥或区域，请核对同一 Speech 资源的两个值。',format:'请检查密钥格式、区域短名和每日上限。',limit:'已达到今日字符上限。',provider:'服务端未能合成语音，请检查区域、网络与语音资源状态。'})[reason]||'请重新登录后再试。')
  }
  const result=await r.json()
@@ -106,7 +125,11 @@ async function pronounce(item,host,force=false,required=false){
  try{
  if(!url){
  const r=await apiRequest('/audio/'+encodeURIComponent(item.id),{headers:auth(),signal:AbortSignal.timeout(15000)})
- if(!r.ok)throw Error(r.status===429?'已达今日语音上限':'发音暂不可用')
+ if(!r.ok){
+ const {code}=await r.json()
+ button.remove();text.textContent=speechNotice(code)||'发音暂不可用'
+ return false
+ }
  const blob=await r.blob()
  if(epoch!==audioEpoch||!host.isConnected)return false
  url=URL.createObjectURL(blob)

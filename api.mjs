@@ -1,6 +1,10 @@
 import {createHash,randomBytes} from 'node:crypto'
 import {speechStore} from './speech.mjs'
 const digest=value=>createHash('sha256').update(value).digest('hex')
+function feedback(e){
+ const code=/^azure-[45]\d\d$/.test(e.message)||['limit','invalid','network','timeout','empty','not-audio','quota-store','storage','encryption'].includes(e.message)?e.message:'provider'
+ return {reason:['azure-401','azure-403'].includes(code)?'credentials':code==='invalid'?'format':code==='limit'?'limit':'provider',code}
+}
 const fresh=()=>randomBytes(32).toString('hex')
 export function createApi({db,records,tokens,atomic,synthesize,offline=()=>null,origins=[]}){
 const id=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s)
@@ -60,13 +64,13 @@ function clean(e){
  if(method==='DELETE'){speech.remove(account);return reply(200,{configured:false})}
  if(method!=='PUT'||body.length>1024)return reply(400)
  try{return reply(200,await speech.save(account,token,JSON.parse(body)))}
- catch(e){return reply(e.message==='limit'?429:422,{reason:e.message==='azure-auth'?'credentials':e.message==='limit'?'limit':e.message==='invalid'?'format':'provider'})}
+ catch(e){return reply(e.message==='limit'?429:422,feedback(e))}
  }
  if(name.startsWith('audio/')&&method==='GET'){
  const item=records.get(decodeURIComponent(name.slice(6)))
  if(!item)return reply(404)
  let data
- try{data=await speech.audio(account,token,item)||offline(item,true)}catch(e){return reply(e.message==='limit'?429:502)}
+ try{data=await speech.audio(account,token,item)||offline(item,true)}catch(e){return reply(e.message==='limit'?429:502,feedback(e))}
  if(!data)return reply(404)
  return {status:200,headers:{...headers,'Content-Type':'audio/mpeg'},body:data}
  }

@@ -23,15 +23,19 @@ function open(blob,token,account){
  return Buffer.concat([cipher.update(blob.slice(28)),cipher.final()]).toString('utf8')
 }
 const voices=['kk-KZ-AigulNeural','kk-KZ-DauletNeural']
-async function azure({region,key,voice},text){
+export async function azure({region,key,voice},text){
  const url='https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1'
- const r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+ let r,bytes
+ try{
+ r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
  headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-48kbitrate-mono-mp3','User-Agent':'Tote'},
- body:'<speak version="1.0" xml:lang="kk-KZ"><voice name="'+voice+'">'+text+'</voice></speak>'})
- if([401,403].includes(r.status))throw Error('azure-auth')
- if(!r.ok||!r.headers.get('content-type')?.startsWith('audio/'))throw Error('speech')
- const bytes=Buffer.from(await r.arrayBuffer())
+ body:'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="kk-KZ"><voice xml:lang="kk-KZ" name="'+voice+'">'+text+'</voice></speak>'})
+ if(r.ok)bytes=Buffer.from(await r.arrayBuffer())
+ }catch(e){throw Error(['AbortError','TimeoutError'].includes(e.name)?'timeout':'network')}
+ if(!r.ok)throw Error('azure-'+r.status)
  if(!bytes.length)throw Error('empty')
+ // Some gateways use application/octet-stream for MP3. Verify ID3 or an MPEG frame.
+ if(bytes.toString('ascii',0,3)!=='ID3'&&!(bytes[0]===255&&(bytes[1]&224)===224))throw Error('not-audio')
  return bytes
 }
 export function speechStore(db,synthesize=azure){
@@ -53,11 +57,15 @@ export function speechStore(db,synthesize=azure){
  if(typeof key!=='string'||!/^[-_a-zA-Z0-9.+=/]{16,256}$/.test(key)||typeof region!=='string'||! /^[a-z][a-z0-9]{1,39}$/.test(region)||!voices.includes(voice)||!Number.isInteger(limit)||limit<1||limit>100000||saving.has(account))throw Error('invalid')
  saving.add(account)
  try{
- charge(account,1,limit)
+ try{charge(account,1,limit)}catch(e){throw Error(e.message==='limit'?'limit':'quota-store')}
  const sample=await synthesize({region,key,voice},'а')
- db.prepare('INSERT OR REPLACE INTO speech VALUES(?,?,?,?,?,?)').run(account,seal(key,token,account),region,voice,limit,randomBytes(12).toString('hex'))
+ let secret
+ try{secret=seal(key,token,account)}catch{throw Error('encryption')}
+ try{
+ db.prepare('INSERT OR REPLACE INTO speech VALUES(?,?,?,?,?,?)').run(account,secret,region,voice,limit,randomBytes(12).toString('hex'))
  store(account,'а',voice,sample)
  return info(account)
+ }catch{throw Error('storage')}
  }finally{saving.delete(account)}
  }
  function remove(account){

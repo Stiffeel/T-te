@@ -16,6 +16,7 @@ let server
 async function start(){
  // Transport contract test only. No Azure call or playable audio.
  server=service(db,[a,b],async(config,text)=>{
+ if(config.key!==key)throw Error('azure-429')
  assert.equal(config.key,key)
  requests.push(text)
  await new Promise(resolve=>setTimeout(resolve,5))
@@ -37,6 +38,8 @@ try{
  await start()
  assert.equal((await call('bad')).status,401)
  assert.equal((await call(a,'speech','PUT',{...cfg,region:'evil.test/'})).status,422)
+ const limited=await call(a,'speech','PUT',{...cfg,key:uid()})
+ assert.deepEqual(await limited.json(),{reason:'provider',code:'azure-429'})
  assert.equal((await call(a,'speech','PUT',cfg)).status,200)
  await stop()
  assert(!readFileSync(db).includes(key))
