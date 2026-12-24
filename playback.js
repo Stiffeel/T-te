@@ -99,7 +99,7 @@ function loadAudio(){
  })()
  return loading
 }
-async function pronounce(item,host,force=false,required=false){
+async function pronounce(item,host,force=false,required=false,output=speaker){
  if(!host||!host.isConnected)return false
  if(loading&&!speech.configured)await loading
  if(!host.isConnected)return false
@@ -136,17 +136,17 @@ async function pronounce(item,host,force=false,required=false){
  if(clips.size>=12){const k=clips.keys().next().value;URL.revokeObjectURL(clips.get(k));clips.delete(k)}
  clips.set(item.id,url);available.add(item.id)
  }
- speaker.src=url
+ output.src=url
  button.disabled=false
  button.textContent=letter?'播放字母':'播放发音'
- if(letter)text.textContent='单字合成 · 音值待核验'
+ if(letter&&item.cue!==item.cy)text.textContent='辅音带元音示读'
  let waiting
  if(required)waiting=new Promise(resolve=>{unblock=resolve})
  function complete(ok){if(epoch===audioEpoch&&required){unblock?.(ok);unblock=null}}
  async function play(){
  if(epoch!==audioEpoch||!host.isConnected)return
  try{
- speaker.currentTime=0;await speaker.play()
+ output.currentTime=0;await output.play()
  button.textContent=playLabel;complete(true)
  }catch(e){
  if(epoch!==audioEpoch)return
@@ -155,8 +155,8 @@ async function pronounce(item,host,force=false,required=false){
  }
  }
  button.onclick=play
- if((force||prefs.autoplay)&&!document.hidden)await play()
- if(required){if(speaker.paused)text.textContent='请点播放后作答。';return waiting}
+ if((force||prefs.autoplay)&&!document.hidden&&(!reviewDialog||output!==speaker))await play()
+ if(required){if(output.paused)text.textContent='请点播放后作答。';return waiting}
  return true
  }catch(e){
  if(host.isConnected){button.remove();text.textContent=e.message==='已达今日语音上限'?e.message:'发音暂不可用'}

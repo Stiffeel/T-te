@@ -82,7 +82,7 @@ async function logout(){
 }
 let resetting=false
 async function clearProgress(version){
- await transact(store=>store.clear())
+ await transact((store,history)=>{store.clear();history.clear()},true)
  for(const k of Object.keys(localStorage))if(k.startsWith('tote.retry.'))localStorage.removeItem(k)
  put('round',null);put('cursor',0);put('version',version)
  replay([])

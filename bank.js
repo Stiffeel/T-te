@@ -102,6 +102,8 @@ add('短句',`
 const words=[...records.values()].filter(x=>x.type==='word'),sentences=[...records.values()].filter(x=>x.type==='sentence')
 const letters=[...'ابپتجچحدرزسشعفقكگڭلمنھوۇۆۋىەي'].map((ar,i)=>{
  const cy='а б п т ж ч х д р з с ш ғ ф қ к г ң л м н һ о ұ в у ы е й'.split(' ')[i]
- const x={ar,cy,id:'letter-'+ar,type:'letter',zh:'',version:1}
+ // Teaching syllables only. Keep the written answer and the voice prompt separate.
+ const cue=({қ:'қы',ғ:'ғы',ң:'аң',й:'ай',у:'ау',х:'ха',һ:'һа'})[cy]||('аоұые'.includes(cy)?cy:cy+'і')
+ const x={ar,cy,cue,id:'letter-'+ar,type:'letter',zh:'',version:1}
  records.set(x.id,x);return x
 })

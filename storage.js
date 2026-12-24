@@ -4,9 +4,9 @@ function put(k,v){localStorage.setItem('tote.'+k,JSON.stringify(v))}
 const prefs=get('prefs',{count:30,auto:true,layout:0,live:true,pen:navigator.maxTouchPoints>1&&screen.width>=744,width:3,smooth:25})
 const device=get('device',uid())
 let db,statusText='仅本机',busy=false
-function transact(fn){
+function transact(fn,withReview=false){
  return new Promise((resolve,reject)=>{
- const tx=db.transaction('events','readwrite'),req=fn(tx.objectStore('events'))
+ const tx=db.transaction(withReview?['events','reviews']:['events'],'readwrite'),req=fn(tx.objectStore('events'),withReview?tx.objectStore('reviews'):null)
  tx.oncomplete=()=>resolve(req?.result)
  tx.onabort=()=>reject(tx.error)
  })
@@ -14,8 +14,11 @@ function transact(fn){
 async function initialize(){
  put('device',device)
  db=await new Promise((resolve,reject)=>{
- const r=indexedDB.open('Tote1',2)
- r.onupgradeneeded=()=>{
+ const r=indexedDB.open('Tote1',3)
+ r.onblocked=()=>{document.getElementById('app').textContent='请关闭其他 Töte 标签页，以完成本机记录升级。'}
+ r.onupgradeneeded=e=>{
+ r.result.createObjectStore('reviews')
+ if(e.oldVersion>=2)return
  const store=r.result.objectStoreNames.contains('events')?r.transaction.objectStore('events'):r.result.createObjectStore('events',{keyPath:'id'})
  store.createIndex('round','round')
  store.createIndex('pending','pending')
@@ -24,6 +27,7 @@ async function initialize(){
  }
  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
  })
+ db.onversionchange=()=>db.close()
  replay(await transact(s=>s.getAll()))
 }
 async function sync(){

@@ -78,7 +78,7 @@ export function speechStore(db,synthesize=azure){
  async function audio(account,token,item){
  const row=get(account)
  if(!row)return null
- const text=item.cy.normalize('NFC')
+ const text=(item.cue||item.cy).normalize('NFC')
  if(!/^[\p{Script=Cyrillic} .!?,-]+$/u.test(text))throw Error('unsupported')
  const hit=read(account,text,row.voice)
  if(hit)return hit
@@ -93,5 +93,5 @@ export function speechStore(db,synthesize=azure){
  pending.set(k,job)
  return job
  }
- return {info,save,remove,audio,has:(account,item,voice)=>!!read(account,item.cy.normalize('NFC'),voice)}
+ return {info,save,remove,audio,has:(account,item,voice)=>!!read(account,(item.cue||item.cy).normalize('NFC'),voice)}
 }

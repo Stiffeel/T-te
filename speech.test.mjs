@@ -51,13 +51,15 @@ try{
  assert.equal((await call(b,clip('letter-ب'))).status,404)
  const responses=await Promise.all([call(a,clip('letter-ب')),call(a,clip('letter-ب'))])
  for(const response of responses)assert.equal(response.status,200)
- assert.deepEqual(requests,['а','б'])
+ assert.deepEqual(requests,['а','бі'])
  for(const item of records.values()){
  const response=await call(a,clip(item.id))
  assert.equal(response.status,200,item.id)
  await response.arrayBuffer()
  }
- assert.equal(requests.length,records.size)
+ assert(requests.includes('ті'))
+ assert(!requests.includes('т'))
+ assert.equal(requests.length,new Set([...records.values()].map(item=>item.cue||item.cy)).size)
  assert.equal((await (await call(a,'available')).json()).length,records.size)
  assert.equal((await call(a,'speech','PUT',{...cfg,limit:1})).status,429)
  assert.equal((await call(a,'speech','DELETE')).status,200)

@@ -3,7 +3,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const read=name=>readFileSync(name,'utf8')
 const table=runInNewContext(read('bank.js')+';records')
-const records=Array.from(table,([id,{cy}])=>[id,{id,cy}])
+const records=Array.from(table,([id,{cy,cue}])=>[id,{id,cy,cue}])
 const schema=read('schema.sql').split(';').map(x=>x.trim()).filter(x=>x.startsWith('CREATE'))
 const source=read('speech.mjs')
 mkdirSync('dist',{recursive:true})

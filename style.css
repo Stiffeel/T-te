@@ -13,6 +13,7 @@ header{min-height:48px;margin-bottom:12px}
 small,.muted{display:block;color:var(--gray);font-size:.875rem}
 button,input,select{font:inherit;color:inherit;background:white;min-height:44px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:0}
 button{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 button:active{background:#edf3f1;color:var(--green)}button:disabled{opacity:.55}
 svg{display:block;width:21px;height:21px;margin:0 auto}
 .flat,nav button{background:transparent;border:0;padding:8px;min-width:44px}
@@ -59,44 +60,6 @@ progress{width:100%;height:5px;accent-color:var(--green);display:block}
 .paper .tools{padding:0 8px}
 .paper button{background:transparent}
 details{margin:10px 0}summary{cursor:pointer;min-height:44px;padding:10px 0}
-@media(min-width:850px) and (orientation:landscape){main:has(.writing){max-width:1200px}.writing{display:grid;grid-template-columns:24% 1fr;gap:24px}.writing .prompt{padding-top:0;text-align:left}}
-@media(max-height:720px){.prompt{padding:8px 0}.tiles button{padding:11px}header{margin-bottom:6px}section{margin:10px 0}}
-@media(max-width:440px){main{padding-inline:14px}.keys{gap:2px}.tiles{gap:10px}.stats small{font-size:13px}.tools button{font-size:14px}}
-/* The dashboard fills the visible Safari viewport, including standalone mode. */
-html:has(.dashboard),body:has(.dashboard){overscroll-behavior-y:none}
-body:has(.dashboard){overscroll-behavior:none}
-.dashboard{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding-block:max(8px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
-.dashboard .tiles{grid-auto-rows:1fr}
-.dashboard .tiles button{align-content:center}
-.dashboard nav{flex-shrink:0}
-.dashboard h1{letter-spacing:normal}
-@media (max-width:600px){
- .dashboard{padding-inline:16px}
- .dashboard header{margin-bottom:clamp(2px,1dvh,12px);min-height:44px}
- .dashboard .stats{margin:4px 0 clamp(8px,1.8dvh,18px)}
- .dashboard .stats strong{line-height:1.25;margin-bottom:4px}
- .dashboard .hero{padding:clamp(12px,1.8dvh,18px);margin-bottom:10px}
- .dashboard .hero p{margin:4px 0 10px}
- .dashboard .tiles{flex:1;max-height:405px;gap:10px}
- .dashboard .tiles button{padding:6px 13px;gap:2px}
- .dashboard .tiles svg{margin:0 0 3px}
- .dashboard nav{margin-top:clamp(8px,1.5dvh,15px);padding-top:4px}
- .dashboard nav button{padding-block:5px}
-}
-@media (max-width:600px) and (max-height:670px){
- .dashboard .tiles button{grid-template-columns:24px 1fr;align-items:center;gap:0 6px;padding:5px 8px}
- .dashboard .tiles small{grid-column:2}
- .dashboard .tiles svg{margin:0}
- .dashboard .hero p{margin-bottom:6px}
- .dashboard .hero{padding:10px 14px}
- .dashboard .tiles{gap:7px}
-}
-@media (max-width:600px) and (max-height:555px){
- .dashboard .tiles small,.dashboard .hero p{display:none}
- .dashboard .hero h2{margin-bottom:6px}
-}
-.presets{display:flex;gap:8px;flex-wrap:wrap}
-.presets button{flex:1 1 124px;background:var(--green);color:white;min-height:54px}
 #accountPanel input:not([type=checkbox]),dialog input{width:62%}
 #accountPanel small,#voiceInfo,dialog p{overflow-wrap:anywhere;margin:9px 0}
 #accountPanel input[type=password],#accountPanel input[type=url]{direction:ltr}
@@ -112,47 +75,259 @@ dialog p{color:var(--gray)}
 .paper summary{font-size:.875rem}
 .paper .tools{gap:4px}
 .paper canvas{aspect-ratio:720 / 650;height:auto;touch-action:none}
-main:has(.writing) .prompt{padding:0}
-main:has(.writing) #skip{margin:0}
-main:has(.writing) .writing{margin:6px 0}
-main:has(.writing) .reference{min-width:0}
-main:has(.writing) #parts{min-height:0}
-main:has(.writing) #parts .ar{font-size:clamp(25px,4vw,36px)}
-main:has(.writing) header{margin-bottom:4px}
-@media (max-width:819px),(orientation:portrait){
- #writeActions{position:sticky;bottom:0;padding-bottom:max(6px,env(safe-area-inset-bottom));z-index:1}
- .writing .reference{display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;gap:6px}
- .writing .reference .prompt .ar{font-size:40px}
+
+/* Keep the header and navigation in the usable Safari frame. */
+:root{--top:max(10px,env(safe-area-inset-top));--bottom:max(8px,env(safe-area-inset-bottom))}
+main{padding-block:var(--top) var(--bottom)}
+main:is(.dashboard,.alphabetPage,.progressPage,.summaryPage){
+ height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain
 }
-@media (min-width:820px) and (orientation:landscape){
- main.dashboard{max-width:1080px;display:grid;grid-template-columns:36% 1fr;grid-template-rows:auto auto auto auto auto;gap:0 24px;align-content:center;padding-inline:max(28px,env(safe-area-inset-left)) max(28px,env(safe-area-inset-right))}
- .dashboard header,.dashboard nav{grid-column:1/-1}
- .dashboard>small,.dashboard .stats,.dashboard .hero{grid-column:1}
- .dashboard .tiles{grid-column:2;grid-row:2/5;grid-template-columns:repeat(3,1fr)}
- .dashboard .hero{margin:0}
- .dashboard .tiles button{padding:14px}
- main:has(.writing){max-width:1250px;padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
- .writing{display:grid;grid-template-columns:minmax(230px,30%) minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;gap:8px 24px}
- .writing .paper{grid-column:2;grid-row:1/3;width:min(100%,max(400px,calc((100dvh - 295px) * 1.1077)));justify-self:center;align-self:start}
- .writing .reference{grid-column:1;grid-row:1;align-self:start;padding:16px 0}
- .writing #writeActions{grid-column:1;grid-row:2;align-self:end}
+main>header,main>nav{flex:none}
+main>nav{padding-top:6px;margin-top:12px}
+main>nav button{padding-block:5px}
+.dashboard .tiles{flex:1;grid-auto-rows:1fr}
+.dashboard .tiles button{align-content:center;min-height:64px}
+.dashboard .tiles h3{line-height:1.35}
+.dashboard .tiles small{font-size:.84rem}
+.letterPane,.metrics{flex:1;display:grid;gap:12px}
+.letterPane{grid-template-rows:auto 1fr}
+.letterPane section{margin:0}
+.letterDetail{display:grid;grid-template-columns:1fr 1fr;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px}
+.letterFocus{grid-row:span 2}
+.letterFocus>.ar{font-size:clamp(44px,7dvh,68px);line-height:1.4;color:var(--green)}
+.letterFocus .sound{margin:0;gap:2px}
+.letterFocus .sound button{min-height:44px;padding:6px 12px}
+.letterFocus small{font-size:.78rem}
+.letterForms{display:flex;align-items:center;justify-content:space-evenly}
+.letterForms .ar{font-size:1.85rem}
+.examples{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px}
+.examples button{padding:0 3px}
+.examples .ar{font-size:1.35rem}
+.alphabet{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,1fr)}
+.alphabet button{padding:0;display:grid;place-items:center}
+.alphabet .ar{font-size:clamp(25px,3.8dvh,36px);line-height:1.45}
+.markNote{margin:6px 0 0;text-align:center}
+.markNote .ar{font-size:1.45rem;line-height:1.25}
+.metrics{grid-template-rows:repeat(6,1fr);margin:14px 0}
+.metric{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:8px 16px}
+.metric strong{font-size:1.4rem;font-weight:550;color:var(--green)}
+.metric small{font-size:.84rem}
+.progressPage>.primary{flex:none}
+.summaryPage nav{margin-top:auto}
+.summaryPage .primary,.reviewRound{width:100%;margin-bottom:10px}
+.catalog aside{padding:16px;border:1px solid var(--line);border-radius:14px}
+.catalog .primary{margin:16px 0 10px}
+.modeList h3{margin-bottom:6px}
+.modeList section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.modeList button{padding:6px 4px;font-size:.94rem}
+.settingsPane{min-width:0}
+.settingsPane h3{margin-bottom:6px}
+.settingsPane section{margin:0 0 16px}
+.settingsPane>section:last-of-type{margin:12px 0}
+.exerciseHead{display:grid;grid-template-columns:1fr auto 1fr;gap:4px}
+.exerciseHead>div{display:flex;align-items:center}
+.exerciseHead>span{justify-self:end;font-size:.9rem;font-variant-numeric:tabular-nums}
+.exerciseHead .flat{padding:4px 7px;font-size:.9rem}
+.previous{color:var(--green);font-weight:550}
+.practiceBody{padding-block:12px}
+.stimulus{text-align:center}
+.stimulus .sound:empty,.practiceBody>.sound:empty,#feedback:empty{display:none}
+.prompt svg{width:44px;height:44px;color:var(--green)}
+.splitTask .prompt{padding:clamp(10px,3dvh,32px) 0}
+.answerPane{min-width:0;margin-top:14px}
+.choice .answerPane section{margin:6px 0}
+.choice .grid button{overflow-wrap:anywhere}
+#skip{margin:8px 0 0}
+#guide{flex:1;min-width:0}
+#guide .slots .ar{font-size:1.5rem}
+#guide:has(.slots){display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap}
+#feedback .feedback{padding:8px;margin:6px 0}
+#feedback .feedback .ar{font-size:1.65rem}
+.practiceBody:has(.feedback) #keys,.practiceBody:has(.feedback) .choice .answerPane section{display:none}
+#slots,.field,.past{overflow-wrap:anywhere}
+#slots .bad,.past .bad{padding:4px;border-radius:6px}
+.writing{margin:0}
+.writing .prompt{padding:0}
+.writing .prompt .ar{font-size:42px}
+.writing .reference{display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:8px}
+#task .writing #parts{min-height:0;margin:0}
+#task .writing #parts .ar{font-size:1.7rem}
+.paper .tools{gap:4px;margin:6px 0}
+.paper .tools button{padding:4px}
+.paper details{margin:0;padding:0 10px}
+.paper summary{font-size:.875rem}
+#writeActions{position:sticky;bottom:0;padding-bottom:var(--bottom);z-index:1}
+.history{width:min(560px,94vw);max-width:94vw;max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto;overscroll-behavior:contain}
+.history .tools{margin:6px 0 12px}
+.past{margin:0;text-align:center}
+.past header{min-height:36px;margin-bottom:4px}
+.past .prompt{padding:4px}
+.past .ar{font-size:1.8rem}
+.past .prompt .ar{font-size:2.1rem}
+.past .grid{margin:8px 0;gap:8px}
+.pastOption{display:grid;place-content:center;min-height:76px;border:1px solid var(--line);border-radius:12px;padding:4px}
+.pastOption.good{border-color:var(--green)}
+.pastOption.bad{border-color:#dcafac}
+.pastOption small{font-size:.8rem;color:inherit}
+.no{color:#903f3b}
+@media (max-width:600px){
+ main{padding-inline:14px}
+ header{min-height:44px;margin-bottom:6px}
+ main>nav{margin-top:8px;padding-top:4px}
+ .dashboard .stats{margin:3px 0 10px}
+ .dashboard .stats strong{font-size:30px;line-height:1.2;margin-bottom:4px}
+ .stats small{font-size:.8rem}
+ .dashboard .hero{margin-bottom:10px;padding:12px 15px}
+ .dashboard .hero p{margin:3px 0 8px}
+ .dashboard .hero button{min-height:44px}
+ .dashboard .tiles{gap:8px}
+ .dashboard .tiles button{padding:5px 12px;gap:1px}
+ .dashboard .tiles svg{width:18px;height:18px;margin:0 0 2px}
+ .dashboard .tiles h3{font-size:1rem}
+ .dashboard .tiles small{font-size:.79rem}
+ .letterDetail{padding:6px;grid-template-columns:43% 57%}
+ .letterPane{gap:9px}
+ .alphabet{gap:6px}
+ .alphabet button{border-radius:11px}
+ .metrics{gap:8px;margin:10px 0}
+ .metric{padding:5px 13px}
+ .keys{gap:2px}
+ .tools button{font-size:.9rem}
+ .practiceBody{padding-top:8px}
+ .exerciseHead h3{font-size:1rem}
+ .exerciseHead .flat{padding-inline:5px}
+ .typing .prompt{padding:2px 0}
+ .typing .prompt .ar{font-size:40px}
+ .typing .answerPane{margin-top:6px}
+ #task .typing .slots{min-height:40px}
+ .typing .slots{min-height:42px}
+ .paper .tools button{min-width:44px}
+}
+@media (max-width:600px) and (max-height:755px){
+ .dashboard .tiles button{grid-template-columns:21px 1fr;align-items:center;gap:0 5px;padding:4px 8px}
+ .dashboard .tiles small{grid-column:2}
+ .dashboard .tiles svg{margin:0}
+ .dashboard .tiles h3{font-size:clamp(.85rem,3.8vw,.95rem)}
+ .dashboard .tiles button{min-height:48px}
+ .letterFocus>.ar{font-size:38px}
+ .metrics{gap:6px}
+ .metric h3{font-size:1rem}
+ .keys{margin:4px 0}
+}
+@media (max-width:600px) and (max-height:610px){
+ .dashboard .tiles small,.dashboard .hero p{display:none}
+ .dashboard .hero h2{margin-bottom:4px}
+ .letterPane .sound small{display:none}
+ .metric{padding-block:3px}
+}
+@media (min-width:601px) and (orientation:portrait){
+ .tiles{grid-template-columns:1fr 1fr}
+ .letterPane{gap:24px}
+ .letterDetail{padding:20px}
+ .alphabet .ar{font-size:2.5rem}
+ .metrics{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr)}
+ .metric{align-items:flex-start;justify-content:center;flex-direction:column;gap:14px}
+ .modeList section>div{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:760px) and (orientation:landscape){
+ main{max-width:1220px;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right));height:100dvh;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+ main>header{min-height:44px;margin-bottom:8px}
+ main>nav{padding-top:5px;margin-top:8px}
+ main.dashboard{display:grid;grid-template-columns:32% 1fr;grid-template-rows:auto 1fr auto auto 1fr auto;column-gap:clamp(16px,3vw,40px)}
+ .dashboard header{grid-area:1/1/2/-1}
+ .dashboard>small{grid-area:2/1/3/2;align-self:end}
+ .dashboard .stats{grid-area:3/1/4/2}
+ .dashboard .stats small{font-size:.8rem}
+ .dashboard .hero{grid-area:4/1/5/2;margin:0}
+ .dashboard .tiles{grid-area:2/2/6/3;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
+ .dashboard .tiles button{grid-template-columns:auto 1fr;gap:3px 14px;padding:8px clamp(12px,1.8vw,22px)}
+ .dashboard .tiles svg{grid-row:1/3;align-self:center;margin:0;width:24px;height:24px}
+ .dashboard nav{grid-area:6/1/7/-1}
+ .letterPane{grid-template-columns:32% 1fr;grid-template-rows:1fr;gap:22px;min-height:316px}
+ .letterDetail{display:flex;flex-direction:column;justify-content:center;gap:18px}
+ .letterFocus>.ar{font-size:clamp(56px,10dvh,86px)}
+ .letterForms{width:100%}
+ .letterForms .ar{font-size:2.4rem}
+ .examples .ar{font-size:1.75rem}
+ .alphabet{gap:10px}
+ .alphabet .ar{font-size:clamp(30px,5.6dvh,46px)}
+ .metrics{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:16px;margin:18px 0}
+ .metric{display:grid;align-content:center;gap:14px;padding:20px}
+ .metric strong{font-size:2rem}
+ .progressPage>.primary,.summaryPage>button{width:min(380px,100%);align-self:center}
+ .summaryPage{max-width:840px}
+ .summaryPage>section{margin-block:8px}
+ .summaryPage .stats{margin-block:6px}
+ .summaryPage p .ar{font-size:1.55rem}
+ .preferences,.catalog{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+ .settingsPane,.modeList,.catalog aside{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 12px 12px}
+ .settingsPane>label,.settingsPane section label,.catalog label{padding-block:5px}
+ .preferences{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ .settingsPane+.settingsPane{border-left:1px solid var(--line);padding-left:16px}
+ .settingsPane label{font-size:.92rem;gap:4px}
+ .settingsPane input:not([type=checkbox]),.settingsPane select{padding:7px 8px;font-size:1rem}
+ .settingsPane details summary{font-size:.92rem}
+ .settingsPane .primary{padding:8px;line-height:1.3}
+ .settingsPane small{font-size:.8rem}
+ .settingsPane #accountPanel small,.settingsPane #voiceInfo{margin:4px 0}
+ .settingsPane #accountPanel,.settingsPane #speechPanel{margin-bottom:8px}
+ .catalog{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);align-items:stretch}
+ .catalog aside{padding:16px;align-self:center;max-height:100%}
+ .modeList section{margin:0 0 10px}
+ .modeList h3{font-size:.95rem;margin-bottom:4px}
+ .modeList section>div{display:flex;flex-wrap:wrap}
+ .modeList button{padding-inline:12px;flex:auto}
+ .practiceBody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;padding:10px 0 0}
+ #task{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center}
+ #task:not(.splitTask)>:not(.writing){width:min(700px,100%)}
+ #task.splitTask{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:clamp(14px,3vw,40px);align-items:center}
+ #task.typing{grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+ .stimulus,.answerPane{margin:0;min-width:0}
+ .stimulus .prompt{padding:12px 0}
+ .stimulus .prompt .ar{font-size:clamp(42px,5.6vw,72px)}
+ .stimulus .prompt svg{width:60px;height:60px}
+ .stimulus .sound{margin-top:14px}
+ .choice .grid button{min-height:clamp(78px,15dvh,142px)}
+ .choice .grid .ar{font-size:clamp(32px,4vw,48px)}
+ #feedback:not(:empty){display:flex;align-items:center;justify-content:center;gap:14px}
+ #feedback .feedback{min-width:35%;margin:0}
+ #feedback .primary{width:210px}
+ #skip{flex:none}
+ .typing #keys{margin-top:12px}
+ .keys button{min-height:clamp(48px,8.5dvh,76px)}
+ .keys .ar{font-size:1.75rem}
+ .keys small{line-height:1.1}
+ #guide .slots{margin:0;min-height:0}
+ #task:has(.writing){min-height:375px;flex:1 0 375px;container-type:size}
+ .writing{display:grid;width:100%;height:100%;grid-template-columns:30% minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;gap:0 18px}
+ .writing .reference{display:block;text-align:center;align-self:center}
+ .writing .reference .prompt .ar{font-size:clamp(38px,4.7vw,60px)}
+ .writing #parts{padding:8px 0}
+ .writing #writeActions{grid-area:2/1/3/2;position:static;padding:0}
  .writing #writeActions .tools{display:grid;grid-template-columns:1fr}
- .writing #writeActions button{width:100%}
- .writing .reference .prompt{text-align:center}
- .writing .paper .tools{margin:6px 0}
- .writing .paper .tools button{padding:6px}
- main:has(.writing) #sound{margin:3px 0;min-height:44px}
- main:has(.writing) #skip{width:30%}
- main:has(.writing) header{min-height:44px}
- main:has(.writing) .paper details[open]{padding-bottom:10px}
- main:has(.writing) .reference .prompt .ar{font-size:clamp(38px,4.7vw,60px)}
- main:has(.field){max-width:1000px}
- #task:has(.field) .prompt{padding:0}
- #task:has(.field) .prompt .ar{font-size:46px}
- #task:has(.field) .slots{min-height:34px;margin:3px}
- .alphabet{grid-template-columns:repeat(10,1fr)}
+ .writing .paper{grid-area:1/2/3/3;width:min(100%,calc((100cqh - 106px)*1.107));justify-self:center;position:relative}
+ .paper details[open]{background:#fffcf5;position:absolute;inset:56px 0 auto;z-index:2;border-block:1px solid var(--line);padding-bottom:10px}
+ .paper details[open]+div{margin-top:44px}
+ .paper details[open] label{padding-block:6px}
+ #skip:has(#guide:empty){justify-content:end}
+ .history{width:min(800px,90vw);padding:16px 22px}
+ .history .past .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .history .past .prompt{padding:0}
 }
-@media (min-width:820px) and (orientation:landscape) and (max-height:700px){
- .writing .paper{width:min(100%,max(335px,calc((100dvh - 260px) * 1.1077)))}
- .writing .reference{padding:0}
+@media (orientation:landscape) and (min-width:760px) and (max-height:675px){
+ .modeList button{padding-inline:7px}
+ .modeList section{margin-bottom:6px}
+ .modeList h3{font-size:.85rem}
+ .dashboard .tiles button{padding:6px 12px;gap:1px 9px}
+ .dashboard .tiles h3{font-size:1rem}
+ .settingsPane label{min-height:44px}
+ .settingsPane>label{padding-block:2px}
+ .keys button{min-height:44px}
+ .keys .ar{font-size:1.4rem}
+ .typing #keys{margin-top:4px}
+ .typing .tools{margin:6px 0 0}
+ .typing .keys{margin-block:4px}
+ #guide .slots .ar{font-size:1.2rem}
+ .practiceBody{padding-top:4px}
+ .choice .grid button{min-height:74px}
 }
