@@ -1,4 +1,10 @@
 *{box-sizing:border-box}
+.sound,#voiceTest{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:#606060;margin:8px 0}
+.sound button,#voiceTest button{border-radius:24px;color:var(--green);font-size:.9rem}
+#voiceForm input,#voiceForm select{width:62%}
+#voiceForm .primary{margin-top:12px}
+#voiceInfo{margin:10px 0}
+#task .slots .ar{font-size:clamp(28px,7vw,46px)}
 :root{--green:#244b42;--line:#e5e5e5;--gray:#606060;font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft Yahei",sans-serif;color:#141414}
 body{margin:0}main{max-width:820px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom))}
 h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:20px}h3{font-size:17px;font-weight:600}

@@ -21,43 +21,52 @@ const statsRow=a=>'<div class="stats">'+a.map(([v,l])=>'<div><strong>'+v+'</stro
 const toggle=(k,l)=>'<label>'+l+'<input type="checkbox" '+(prefs[k]?'checked':'')+' onchange="setPref(\''+k+'\',this.checked)"></label>'
 const select=(k,l,a,v)=>'<label>'+l+'<select id="'+k+'">'+a.map(([id,n])=>'<option value="'+id+'" '+(String(id)===String(v)?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
 function setPref(k,v){prefs[k]=v;put('prefs',prefs)}
-let s,x,m,reason,started,locked,timeout,clock,ink,elapsed=0
-function page(html){root.innerHTML=html;scrollTo(0,0)}
+let s,x,m,reason,started,locked,timeout,clock,ink,assisted=false
+function page(html){silence();root.innerHTML=html;scrollTo(0,0)}
 function stop(){
- player?.pause();player=null
+ silence()
  clearTimeout(timeout);clearInterval(clock);ink?.destroy();ink=null
 }
 function home(){
  stop();s=null
- const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
+ const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
  page('<header><h1>Töte</h1><button class="flat" aria-label="设置" onclick="settings()">'+icon('settings')+'</button></header><small>今日学习</small>'+
  statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?cs.filter(c=>c.weak).length:'—','薄弱项目'],[pct(today),'识别准确率']])+
  '<div class="hero"><h2>自适应训练</h2><p>'+(saved?'已完成 '+saved.n+' 题 · '+names[saved.mode]:'根据掌握情况自动安排下一组练习')+'</p>'+btn(saved?'继续练习':'开始练习',saved?'resume()':"start('mix')")+'</div><div class="tiles">'+
  [['letter','字母识别','字形及连写',"start('letter')"],['book','单词拼读','组合及拆字',"start('copy')"],['pen','手写练习','Apple Pencil',"start('ink')"],['time','限时挑战','60 秒识别',"start('time')"],['read','短句阅读','连续阅读',"start('sentence')"],['review','专项复习','方向及薄弱项','special()']].map(([i,t,l,f])=>btn(icon(i)+'<h3>'+t+'</h3><small>'+l+'</small>',f)).join('')+'</div>'+nav(0))
 }
+// Replace discontinued vocabulary questions in saved sessions without losing results.
+const previous=get('round')
+if(previous){
+ for(const k of ['mode','actual'])if(previous[k]==='meaning')previous[k]='join'
+ put('round',previous)
+}
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写 · 试用')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用试排 · 待核验'],[2,'系统输入法']],prefs.layout)+
- '<section><h3>跨设备同步</h3><small id="sync"></small>'+(location.protocol==='file:'?'<p>通过服务端网址打开后可登录。</p>':'<input id="token" type="password" placeholder="个人同步令牌">'+btn('连接账户','connect()'))+'</section><small>试练版 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+' · 题库及转写待人工复核</small>'+nav(3))
- $('sync').textContent=statusText
+ '<section><h3>跨设备同步</h3><small>首次本机启动可从项目中的 account.local 读取个人令牌。其他设备登录相同服务及账户即可共用发音。</small><small id="sync"></small>'+(location.protocol==='file:'?'<p>通过服务端网址打开后可登录。</p>':'<input id="token" type="password" placeholder="个人同步令牌">'+btn('连接账户','connect()'))+'</section>'+voicePanel()+'<small>试练版 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+' · 题库及转写待人工复核</small>'+nav(3))
+ $('sync').textContent=statusText;showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
 async function connect(){
- const token=$('token').value
+ if(!canConnect)return alert('请通过 HTTPS 或本机服务连接。')
+ const token=$('token').value.trim()
  try{
  const r=await fetch('/account',{headers:{Authorization:'Bearer '+token}})
  if(!r.ok)throw Error()
  const {account}=await r.json()
  if(prefs.account&&prefs.account!==account)return alert('本浏览器已绑定其他账户，请使用独立浏览器配置。')
  if(!prefs.account&&!confirm('将本机练习记录合并到该账户？'))return
- setPref('account',account);sessionStorage.setItem('token',token);$('token').value='';await sync();loadAudio()
+ setPref('account',account);sessionStorage.setItem('token',token);$('token').value='';await sync();await loadAudio();showConfig()
  }catch{alert('无法验证账户，请检查令牌和服务地址。')}
 }
+function playExample(i){silence();pronounce(words[i],$('sound'),true)}
 function alphabet(i=0){
  const l=letters[i]
- page(header('字母表')+'<section class="center"><h2>'+ar(l.ar)+'</h2>'+aux(l)+'<div dir="rtl">'+forms(l.ar).map(ar).join('　')+'</div>'+words.filter(w=>w.ar.includes(l.ar)).slice(0,2).map(w=>ar(w.ar)+' '+w.zh).join('　')+'</section>'+btn('练习这个字母',"start('letter',"+i+")",'primary')+'<section class="alphabet">'+letters.map((l,j)=>btn(ar(l.ar),'alphabet('+j+')',j===i?'good':'')).join('')+'</section><p>'+ar(mark)+'　词级软音标记，单独核对。</p>'+nav(1))
+ page(header('字母表')+'<section class="center"><h2>'+ar(l.ar)+'</h2><div class="sound" id="sound"></div>'+aux(l)+'<div dir="rtl">'+forms(l.ar).map(ar).join('　')+'</div>'+words.filter(w=>w.ar.includes(l.ar)).slice(0,2).map(w=>btn(ar(w.ar),'playExample('+words.indexOf(w)+')','flat')).join('　')+'</section>'+btn('练习这个字母',"start('letter',"+i+")",'primary')+'<section class="alphabet">'+letters.map((l,j)=>btn(ar(l.ar),'alphabet('+j+')',j===i?'good':'')).join('')+'</section><p>'+ar(mark)+'　词级软音标记，单独核对。</p>'+nav(1))
+ pronounce(l,$('sound'))
 }
-const names={listen:'听音选词',dictate:'听写',mix:'自适应训练',letter:'字母识别',meaning:'认词选义',copy:'快速拆字',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文 → 西里尔文',fromCy:'西里尔文 → 托特文',spell:'西里尔文默写',weak:'薄弱项',time:'限时挑战'}
+const names={listen:'听音选词',dictate:'听写',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'快速拆字',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文 → 西里尔文',fromCy:'西里尔文 → 托特文',spell:'西里尔文默写',weak:'薄弱项',time:'限时挑战'}
 function special(){
  page(header('专项复习')+select('mode','训练类型',Object.entries(names).filter(([k])=>!['listen','dictate'].includes(k)||available.size),'flash')+select('target','目标字母',[[-1,'全部'],...letters.map((l,i)=>[i,l.ar])],-1)+select('pos','连接形（字母题）',[[-1,'随机'],[0,'独立'],[1,'末形'],[2,'首形'],[3,'中形']],-1)+select('count','题数',counts,prefs.count)+'<section>'+btn('开始练习',"start($('mode').value,+$('target').value,+$('pos').value,+$('count').value)",'primary')+'</section><small>双向及西里尔文默写仅在本次专项显示题目所需文字。</small>')
 }
@@ -89,21 +98,25 @@ function pause(){
  save();home()
 }
 async function next(){
- stop();locked=false;started=0
+ stop();locked=false;started=0;assisted=!!s?.helped
  if(!s)return
+ if(['listen','dictate'].includes(s.mode)&&!available.size){
+ if(loading)await loading
+ if(!available.size){home();return alert('请先连接账户并加载发音，再继续听力练习。')}
+ }
  if((s.count&&s.n>=s.count)||s.left<=0||!pool(s.mode).length)return summary()
  let mode=s.mode
  if(mode==='mix'&&s.target>=0)mode='letter'
- if(mode==='mix')mode=['letter','letter','meaning','copy','letter','meaning','read','copy','flash','sentence'][s.n%10]
- if(mode==='time')mode='meaning'
+ if(mode==='mix')mode=['letter','letter','join','copy','letter','join','read','copy','flash','sentence'][s.n%10]
+ if(mode==='time')mode='join'
  if(s.current){x=records.get(s.current);m=s.actual;reason=s.reason}
  else{
- if(!pool(mode).length)mode=s.mode==='mix'?'meaning':mode
+ if(!pool(mode).length)mode=s.mode==='mix'?'join':mode
  ;[x,reason]=selectItem(pool(mode),mode,s)
- m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':'meaning'):mode
+ m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':'join'):mode
  Object.assign(s,{current:x.id,actual:m,reason});save()
  }
- page(header(names[m],'pause()',s.mode==='time'?'<span id="seconds"></span>':(s.n+1)+' / '+(s.count||'∞'))+(s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div id="task"></div><div id="feedback" aria-live="polite"></div><div class="row" id="skip">'+btn('暂停','pause()','flat')+btn('跳过','skip()','flat')+'</div>')
+ page(header(names[m],'pause()',s.mode==='time'?'<span id="seconds"></span>':(s.n+1)+' / '+(s.count||'∞'))+(s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div><div id="guide" class="center"></div><div class="row" id="skip">'+btn('暂停','pause()','flat')+btn('跳过','skip()','flat')+'</div>')
  const task=$('task'),prompt=t=>'<div class="prompt" id="question">'+t+'</div>'
  if(['copy','flash','spell','dictate'].includes(m)){
  task.innerHTML=prompt(m==='spell'?x.cy:ar(x.ar))+keyboard()
@@ -119,63 +132,45 @@ async function next(){
  if(m==='blind'){task.querySelector('.primary').disabled=true;$('paper').inert=true;timeout=setTimeout(()=>{hide();$('paper').inert=false;task.querySelector('.primary').disabled=false},1800)}
  }else{
  let fs=forms(x.ar)
- let q=m==='letter'?ar(s.pos>=0?fs[s.pos]:shuffle(fs.slice(1))[0]):m==='fromCy'?x.cy:ar(x.ar)
+ let q=m==='join'?'<div class="slots" dir="rtl">'+parse(x.ar).map(c=>'<span>'+ar(c)+'</span>').join('')+'</div>':m==='letter'?ar(s.pos>=0?fs[s.pos]:shuffle(fs.slice(1))[0]):m==='fromCy'?x.cy:ar(x.ar)
  const options=choices(x,m==='letter'?letters:words)
- task.innerHTML=prompt(q)+'<div class="grid">'+options.map((y,i)=>btn(m==='meaning'?y.zh:m==='toCy'?y.cy:ar(y.ar),'choose('+i+')')).join('')+'</div><section class="center">'+btn('不知道','answer(false)','flat')+'</section>'
+ const instruction={letter:'选出同一个字母的独立形',join:'从右向左看，选出连写相同的词',listen:'听发音，选出对应的词',toCy:'选出对应的西里尔拼写',fromCy:'选出对应的托特文拼写'}
+ task.innerHTML='<small class="center">'+instruction[m]+'</small>'+prompt(q)+'<div class="grid">'+options.map((y,i)=>btn(m==='toCy'?y.cy:ar(y.ar),'choose('+i+')')).join('')+'</div><section class="center">'+btn('不知道','answer(false)','flat')+'</section>'
  window.choose=i=>{if(locked||performance.now()-started<160)return
  task.querySelectorAll('.grid button').forEach((el,j)=>{if(options[j]===x)el.classList.add('good');else if(j===i)el.classList.add('bad')})
  answer(options[i]===x,false,options[i]===x?null:options[i].id)}
  }
+ if(!['blind','transfer','ink'].includes(m)){
+ $('guide').innerHTML=btn('看字形提示','showGuide()','flat')
+ }
  if(m==='listen'||m==='dictate'){
  frozen(true);$('question').textContent='载入语音…'
- if(!await prepareAudio(x,task)){
+ if(!await pronounce(x,$('sound'))){
  if(task.isConnected){$('question').textContent='语音不可用，请返回文字练习';task.querySelectorAll('button,input').forEach(el=>el.disabled=true)}
  return
  }
- frozen(false)
- }else if(available.has(x.id)&&['read','sentence','transfer'].includes(m))prepareAudio(x,task)
+ if(!task.isConnected)return
+ $('question').textContent=m==='listen'?'听音选词':'听写托特文'
+ frozen(false);if(m==='dictate')$('field').focus()
+ }else pronounce(x,$('sound'))
  started=performance.now()-(s.elapsed||0);s.elapsed=0
  if(s.mode==='time'){
  started=performance.now()
  clock=setInterval(()=>{let ms=s.left-performance.now()+started;$('seconds').textContent=Math.ceil(ms/1000)+' 秒';if(ms<=0)summary()},100)
  }
 }
-let player=null
-const available=new Set(),clips=new Map()
-async function loadAudio(){
- const token=sessionStorage.getItem('token')
- if(!token||location.protocol==='file:')return
- try{
- const r=await fetch('/available',{headers:{Authorization:'Bearer '+token}})
- if(r.ok)for(const id of await r.json())available.add(id)
- }catch{}
-}
-async function prepareAudio(item,task){
- try{
- let url=clips.get(item.id)
- if(!url){
- const r=await fetch('/audio/'+encodeURIComponent(item.id),{headers:{Authorization:'Bearer '+sessionStorage.getItem('token')},signal:AbortSignal.timeout(8000)})
- if(!r.ok)return false
- url=URL.createObjectURL(await r.blob())
- if(clips.size>=5){let k=clips.keys().next().value;URL.revokeObjectURL(clips.get(k));clips.delete(k)}
- clips.set(item.id,url)
- }
- if(!task.isConnected)return false
- player=new Audio(url)
- const b=document.createElement('button')
- b.textContent='播放发音'
- b.onclick=async()=>{try{player.currentTime=0;await player.play()}catch{b.textContent='无法播放'}}
- if(['listen','dictate'].includes(m))$('question').replaceChildren(b)
- else task.append(b)
- return true
- }catch{return false}
+function showGuide(){
+ if(locked)return
+ assisted=true;s.helped=true;save()
+ const example=x.type==='letter'?forms(x.ar):parse(x.ar).filter(c=>c!=='.')
+ $('guide').innerHTML='<small>从右向左对照 · 本题记作提示练习</small>'+ar(x.ar)+'<div dir="rtl" class="slots">'+example.map(c=>'<span>'+ar(c)+'</span>').join('')+'</div>'
 }
 function frozen(v){$('task').querySelectorAll('button,input').forEach(el=>el.disabled=v)}
 function hide(){$('question').textContent='凭记忆写出';if($('parts'))$('parts').replaceChildren()}
-function skip(){if(locked||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;s.last=x.id;s.current=null;s.elapsed=0;next()}
+function skip(){if(locked||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false;next()}
 function reveal(){
  clearTimeout(timeout)
- $('question').innerHTML=ar(x.ar)+aux(x)+'<small>'+x.zh+'</small>'
+ $('question').innerHTML=ar(x.ar)+aux(x)+'<div dir="rtl" class="slots">'+parse(x.ar).map(ar).join(' ')+'</div>'
  const self=['ink','blind'].includes(m)
  $('task').querySelector('.primary').outerHTML='<div class="tools">'+btn(self?'写对了':'直接读出','answer(true)')+(self?'':btn('拼读后读出','answer(true,true)'))+btn(self?'需再练':'没读出','answer(false)')+'</div><small>自评结果</small>'
 }
@@ -230,26 +225,29 @@ async function answer(ok,hard=false,wrong=null){
  if(locked||!s)return
  locked=true;clearTimeout(timeout);clearInterval(clock)
  const ms=Math.round(performance.now()-started)
- const e={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:x.id,version:1,mode:m,skill:skill(m),round:s.id,reason,repeat:s.used.includes(x.id),hint:['copy','ink'].includes(m),layout:prefs.layout,ok,hard,wrong,ms}
+ const e={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:x.id,version:1,mode:m,skill:skill(m),round:s.id,reason,repeat:s.used.includes(x.id),hint:assisted||['copy','ink'].includes(m),layout:prefs.layout,ok,hard,wrong,ms}
  put('seq',e.seq)
- $('skip').hidden=true
+ $('guide').replaceChildren();$('skip').style.display='none'
  $('task').querySelectorAll('button,input').forEach(el=>el.disabled=true)
- $('feedback').innerHTML='<div class="feedback '+(ok?'good':'bad')+'">'+(ok?'✓ 正确':'正确答案')+'　'+ar(x.ar)+' '+x.zh+aux(x)+'</div>'
+ $('feedback').innerHTML='<div class="feedback '+(ok?'good':'bad')+'">'+(ok?'✓ 正确':'正确答案')+'　'+ar(x.ar)+aux(x)+'</div>'
  s.saving=true
  try{await transact(store=>store.add({...e,pending:1}))}catch{s.saving=false;alert('本机保存失败，请检查可用空间。');locked=false;return next()}
  if(!s||s.id!==e.round)return
  s.saving=false
  if(s.mode==='time')s.left-=ms
- s.n++;s.last=x.id;s.current=null;s.elapsed=0
+ s.n++;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false
  s.used=[...s.used.filter(id=>id!==x.id),x.id].slice(-100)
  if(!ok&&reason!=='retry')for(const gap of [3,11])s.retry.push({id:x.id,at:s.n+gap})
  save()
  appendEvents([e])
  sync()
  if(!s||s.id!==e.round)return
- if(ok&&prefs.auto&&['letter','meaning','toCy','fromCy'].includes(m))timeout=setTimeout(next,250)
+ if(ok&&prefs.auto&&['letter','join','toCy','fromCy'].includes(m)){
+ const wait=Number.isFinite(speaker.duration)&&!speaker.paused?(speaker.duration-speaker.currentTime)*1000:0
+ timeout=setTimeout(next,Math.max(250,Math.min(2500,wait)))
+ }
  else $('feedback').innerHTML+=btn('继续','next()','primary')
- if(!ok||!prefs.auto||!['letter','meaning','toCy','fromCy'].includes(m))$('feedback').scrollIntoView({block:'nearest'})
+ if(!ok||!prefs.auto||!['letter','join','toCy','fromCy'].includes(m))$('feedback').scrollIntoView({block:'nearest'})
 }
 async function summary(){
  stop();locked=true
@@ -264,7 +262,8 @@ async function summary(){
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&s&&s.mode==='time'&&!locked)pause()
- else if(!document.hidden)sync()
+ else if(!document.hidden){sync();loadAudio()}
+ if(document.hidden)speaker.pause()
 })
 addEventListener('beforeunload',e=>{if(ink?.dirty()&&!locked){e.preventDefault();e.returnValue=''}})
 initialize().then(()=>{home();sync();loadAudio()}).catch(()=>{root.textContent='无法打开本机学习记录，请允许此页面使用浏览器存储。'})
