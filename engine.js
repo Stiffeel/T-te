@@ -23,19 +23,30 @@ function shuffle(a){
  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-const skill=m=>({copy:'copy',flash:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading',sentence:'reading',transfer:'reading'}[m]||'recognition')
+const skill=m=>({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading',sentence:'reading',transfer:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
 const cards=new Map(),seen=new Set(),recent=[],errors=new Map()
+const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
 function replay(events){
  cards.clear();seen.clear();recent.length=0;errors.clear()
- for(const e of events.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id))){
+ appendEvents(events.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)))
+}
+function appendEvents(events){
+ for(const e of events){
  const k=e.item+'/'+e.skill
  seen.add(e.item)
  if(e.wrong)errors.set(e.item+'/'+e.wrong,(errors.get(e.item+'/'+e.wrong)||0)+1)
  recent.push(e);if(recent.length>500)recent.shift()
  if(['copy','trace'].includes(e.skill)||e.hint||e.repeat)continue
  let c=cards.get(k)||{level:0,due:0}
- if(e.time<c.due&&e.ok)continue
+ if(e.time<c.due)continue
+ if(fsrsEngine){
+ const {Rating,createEmptyCard}=globalThis.ToteFSRS
+ const now=new Date(e.time)
+ const card=fsrsEngine.next(c.card||createEmptyCard(now),now,!e.ok?Rating.Again:e.hard?Rating.Hard:Rating.Good).card
+ cards.set(k,{card,due:card.due.getTime(),weak:!e.ok||e.hard})
+ continue
+ }
  let level=e.ok?Math.min(6,c.level+(e.hard?0:1)):0
  cards.set(k,{level,weak:!e.ok||e.hard,due:e.time+(e.ok?[1,1,3,7,14,30,60][level]*86400000:600000)})
  }
@@ -50,7 +61,7 @@ function selectItem(pool,m,s){
  let candidates=shuffle(pool).filter(x=>x.id!==s.last||pool.length===1)
  const fresh=candidates.filter(x=>!s.used.includes(x.id))
  if(fresh.length)candidates=fresh
- const target=['new','weak','due','weak','new','known','due','weak','new','weak'][s.n%10]
+ const target=candidates.filter(x=>bucket(x,m)==='due').length>20?'due':['new','weak','due','weak','new','known','due','weak','new','weak'][s.n%10]
  for(const b of [target,'due','weak','new','known']){
  const x=candidates.find(x=>bucket(x,m)===b)
  if(x)return [x,b]

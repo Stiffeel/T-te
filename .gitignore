@@ -6,3 +6,5 @@ node_modules/
 audio/
 参考*
 Tote-Codex.md
+.edge/
+*.log

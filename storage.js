@@ -14,8 +14,14 @@ function transact(fn){
 async function initialize(){
  put('device',device)
  db=await new Promise((resolve,reject)=>{
- const r=indexedDB.open('Tote1',1)
- r.onupgradeneeded=()=>r.result.createObjectStore('events',{keyPath:'id'})
+ const r=indexedDB.open('Tote1',2)
+ r.onupgradeneeded=()=>{
+ const store=r.result.objectStoreNames.contains('events')?r.transaction.objectStore('events'):r.result.createObjectStore('events',{keyPath:'id'})
+ store.createIndex('round','round')
+ store.createIndex('pending','pending')
+ const req=store.openCursor()
+ req.onsuccess=()=>{const c=req.result;if(c){if(!c.value.synced)c.update({...c.value,pending:1});c.continue()}}
+ }
  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
  })
  replay(await transact(s=>s.getAll()))
@@ -27,19 +33,20 @@ async function sync(){
  statusText='正在同步'
  const token=sessionStorage.getItem('token')
  if(!token)throw Error('请在设置重新登录')
- let more=true
+ let more=true,changed=false
  while(more){
- const pending=(await transact(s=>s.getAll())).filter(e=>!e.synced).slice(0,50)
+ const pending=await transact(s=>s.index('pending').getAll(1,50))
  const r=await fetch('/sync',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({events:pending,cursor:get('cursor',0)}),signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('同步失败，请检查账户')
  const data=await r.json()
  if(data.account!==prefs.account)throw Error('账户不匹配')
- await transact(s=>{for(const e of [...pending,...data.events])s.put({...e,synced:true})})
+ changed ||= data.events.some(e=>!pending.some(p=>p.id===e.id))
+ await transact(s=>{for(const e of [...pending,...data.events])s.put({...e,pending:0,synced:true})})
  put('cursor',data.cursor)
  more=data.more||pending.length===50
  }
- replay(await transact(s=>s.getAll()))
- statusText='已同步'
+ if(changed)replay(await transact(s=>s.getAll()))
+ statusText=await transact(s=>s.index('pending').count(1))?'有待同步记录':'已同步'
  }catch(e){statusText=e.message||'待同步'}
  finally{busy=false;const el=document.getElementById('sync');if(el)el.textContent=statusText}
 }
