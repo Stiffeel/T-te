@@ -4,8 +4,10 @@ window.makeInk=function(host,word,blind){
  const [base,c]=host.querySelectorAll('canvas'),paper=base.getContext('2d'),g=c.getContext('2d')
  const buttons=host.querySelectorAll('button')
  const W=720,H=650
- let history=[],redo=[],erase=false,id=null,last=null,rect
+ let history=[],redo=[],erase=false,active=null,last=null,rect,previousWidth=0
  function resize(){
+ if(previousWidth===c.clientWidth&&previousWidth)return
+ previousWidth=c.clientWidth
  const scale=Math.min(2.4,Math.max(1,c.clientWidth*devicePixelRatio/W))
  for(const el of [base,c]){el.width=Math.round(W*scale);el.height=Math.round(H*scale);el.getContext('2d').setTransform(el.width/W,0,0,el.height/H,0,0)}
  paper.direction='rtl';paper.textAlign='center'
@@ -32,40 +34,102 @@ window.makeInk=function(host,word,blind){
  }
  function paint(line,p){
  let [x,y,pressure]=p
- const f=last?line.smooth:0
+ const f=last&&!p[4]?line.smooth:0
  x=x*(1-f)+(last?.x||0)*f;y=y*(1-f)+(last?.y||0)*f
  const width=line.erase?32:line.width*(.7+pressure*.65)
  g.globalCompositeOperation=line.erase?'destination-out':'source-over'
  g.strokeStyle='#152e28';g.lineCap='round';g.lineWidth=width
- g.beginPath();g.moveTo(last?.x??x,last?.y??y);g.lineTo(x+.001,y);g.stroke()
+ if(last){
+ g.beginPath();g.moveTo(last.x,last.y);g.lineTo(x,y);g.stroke()
+ }else{
+ g.fillStyle=g.strokeStyle;g.beginPath();g.arc(x,y,width/2,0,Math.PI*2);g.fill()
+ }
  last={x,y}
  }
  function repaint(){
  g.clearRect(0,0,W,H)
- for(const line of history){last=null;line.points.forEach(p=>paint(line,p))}
+ for(const line of history){
+ last=null
+ if(line.clear)g.clearRect(0,0,W,H)
+ else line.points.forEach(p=>paint(line,p))
+ }
+ }
+ function controls(){
+ buttons[0].setAttribute('aria-pressed',String(!erase))
+ buttons[1].setAttribute('aria-pressed',String(erase))
+ buttons[2].disabled=!history.length
+ buttons[3].disabled=!redo.length
+ buttons[4].disabled=!history.length||!!history.at(-1)?.clear
  }
  buttons.forEach((b,i)=>b.onclick=()=>{
- if(id!==null)return
- if(i<2){erase=!!i;buttons[0].classList.toggle('yes',!erase);buttons[1].classList.toggle('yes',erase)}
- else{if(i===2&&history.length)redo.push(history.pop())
+ if(active||locked)return
+ if(i<2)erase=i===1
+ else{
+ if(i===2&&history.length)redo.push(history.pop())
  if(i===3&&redo.length)history.push(redo.pop())
- if(i===4){history=[];redo=[]}
- repaint()}
- })
- function sample(e){
- const line=history.at(-1),points=e.getCoalescedEvents?.()
- for(const p of points?.length?points:[e]){
- const point=[W*(p.clientX-rect.left)/rect.width,H*(p.clientY-rect.top)/rect.height,p.pressure||.5,p.timeStamp]
- line.points.push(point);paint(line,point)
+ if(i===4){history.push({clear:true});redo=[]}
+ repaint()
  }
+ controls()
+ })
+ function sample(e,end=false){
+ if(!active||!rect?.width||!rect.height)return
+ const line=active.line
+ const point=[W*(e.clientX-rect.left)/rect.width,H*(e.clientY-rect.top)/rect.height,e.pressure||line.points.at(-1)?.[2]||.5,e.timeStamp,end]
+ line.points.push(point)
+ paint(line,point)
+ }
+ function release(){
+ if(!active)return
+ const id=active.id
+ active=null;last=null
+ try{if(c.hasPointerCapture(id))c.releasePointerCapture(id)}catch{}
+ controls()
+ }
+ function owns(e){
+ return active&&e.pointerId===active.id&&e.timeStamp>=active.start
+ }
+ function finish(e){
+ if(!owns(e))return
+ if(e.type==='pointerup')sample(e,true)
+ release()
  }
  c.onpointerdown=e=>{
- if(locked||id!==null||prefs.pen&&e.pointerType!=='pen')return
- e.preventDefault();id=e.pointerId;c.setPointerCapture(id);rect=c.getBoundingClientRect()
- last=null;redo=[];history.push({erase,width:prefs.width*W/rect.width,smooth:prefs.smooth/100,points:[]});sample(e)
+ if(locked||prefs.pen&&e.pointerType!=='pen'||e.pointerType==='mouse'&&e.button!==0)return
+ if(active&&e.pointerType!=='pen'&&(active.type==='pen'||active.id!==e.pointerId))return
+ e.preventDefault()
+ // Some devices reuse the Pencil pointer id before delivering lostpointercapture.
+ if(active){active=null;last=null}
+ rect=c.getBoundingClientRect()
+ const line={erase,width:prefs.width*W/rect.width,smooth:prefs.smooth/100,points:[]}
+ active={id:e.pointerId,type:e.pointerType,start:e.timeStamp,line}
+ last=null;redo=[];history.push(line)
+ sample(e)
+ try{c.setPointerCapture(e.pointerId)}catch{}
+ controls()
  }
- c.onpointermove=e=>{if(id===e.pointerId)sample(e)}
- c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(id===e.pointerId){if(e.type==='pointerup')sample(e);id=null}}
- const observer=new ResizeObserver(resize);observer.observe(host);resize()
- return {dirty:()=>history.length>0,destroy(){observer.disconnect();history=[];redo=[];host.replaceChildren()}}
+ c.onpointermove=e=>{
+ if(!owns(e))return
+ if(e.pointerType!=='touch'&&e.buttons===0&&!e.pressure){release();return}
+ const batch=e.getCoalescedEvents?.()||[]
+ for(const p of batch)if(p.timeStamp>=active.start)sample(p)
+ const tail=batch.at(-1)
+ if(!tail||tail.clientX!==e.clientX||tail.clientY!==e.clientY)sample(e)
+ }
+ c.onlostpointercapture=e=>{
+ if(owns(e)&&!c.hasPointerCapture(e.pointerId))release()
+ }
+ c.oncontextmenu=c.ondblclick=e=>e.preventDefault()
+ const abort=new AbortController()
+ const opts={capture:true,signal:abort.signal}
+ window.addEventListener('pointerup',finish,opts)
+ window.addEventListener('pointercancel',finish,opts)
+ window.addEventListener('blur',release,opts)
+ document.addEventListener('visibilitychange',release,opts)
+ const observer=new ResizeObserver(resize);observer.observe(host);resize();controls()
+ return {
+ active:()=>!!active,
+ dirty:()=>history.length>0||redo.length>0,
+ destroy(){release();abort.abort();observer.disconnect();history=[];redo=[];host.replaceChildren()}
+ }
 }

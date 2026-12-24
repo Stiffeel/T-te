@@ -67,6 +67,20 @@ function selectItem(pool,m,s){
  if(x)return [x,b]
  }
 }
+function choiceSet(x,mode,position=-1){
+ const letter=['letter','hearLetter'].includes(mode)
+ const pool=letter?letters:words
+ const legal=mode==='hearLetter'&&position>=0?pool.filter(y=>forms(y.ar)[position]):pool
+ const options=choices(x,legal)
+ const labels=options.map(y=>{
+ if(mode==='toCy')return y.cy
+ if(mode!=='hearLetter')return y.ar
+ const variants=forms(y.ar)
+ return position>=0?variants[position]:shuffle(variants)[0]
+ })
+ if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>v.normalize('NFC'))).size!==4)throw Error('无法生成唯一选项')
+ return {options,labels}
+}
 function choices(x,pool){
  const near=['بپتني','جچح','رز','سش','عف','قكگڭ','وۆۇۋ','ىياە']
  const score=y=>(errors.get(x.id+'/'+y.id)||0)*10+(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?3:0)-Math.abs(cells(x.ar).length-cells(y.ar).length)

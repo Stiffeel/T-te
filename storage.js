@@ -27,16 +27,22 @@ async function initialize(){
  replay(await transact(s=>s.getAll()))
 }
 async function sync(){
- if(!db||busy||!prefs.account||location.protocol==='file:')return
+ if(!db||busy||resetting||!prefs.account||!canConnect)return
  busy=true
  try{
  statusText='正在同步'
- const token=sessionStorage.getItem('token')
+ const token=sessionKey()
  if(!token)throw Error('请在设置重新登录')
  let more=true,changed=false
  while(more){
  const pending=await transact(s=>s.index('pending').getAll(1,50))
- const r=await fetch('/sync',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({events:pending,cursor:get('cursor',0)}),signal:AbortSignal.timeout(12000)})
+ const r=await apiRequest('/sync',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({version:get('version',0),events:pending,cursor:get('cursor',0)}),signal:AbortSignal.timeout(12000)})
+ if(r.status===401){endSession();return}
+ if(r.status===409){
+ const reset=await r.json()
+ if(reset.account!==prefs.account||!Number.isSafeInteger(reset.version)||reset.version<=get('version',0))throw Error('服务端进度版本异常，已保留本机数据。')
+ await clearProgress(reset.version);changed=true;continue
+ }
  if(!r.ok)throw Error('同步失败，请检查账户')
  const data=await r.json()
  if(data.account!==prefs.account)throw Error('账户不匹配')

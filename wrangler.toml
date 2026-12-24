@@ -1,0 +1,12 @@
+name = "tote-sync"
+main = "dist/worker.mjs"
+compatibility_date = "2025-10-01"
+compatibility_flags = ["nodejs_compat"]
+[vars]
+TOTE_ORIGINS = "https://stiffeel.github.io"
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "ToteStore"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ToteStore"]

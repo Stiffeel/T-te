@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {randomBytes} from 'node:crypto'
+import {once} from 'node:events'
+import {service} from './server.mjs'
+
+const read=f=>readFileSync(f,'utf8')
+const {choiceSet,forms,letters,words}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words})')
+for(const x of letters){
+ for(let pos=-1;pos<forms(x.ar).length;pos++){
+ const {options,labels}=choiceSet(x,'hearLetter',pos)
+ assert.equal(new Set(labels).size,4)
+ assert(options.includes(x))
+ labels.forEach((v,i)=>assert(forms(options[i].ar).includes(v)))
+ }
+}
+for(const x of words){
+ const {options,labels}=choiceSet(x,'toCy',-1)
+ assert.equal(labels[options.indexOf(x)],x.cy)
+ assert.equal(new Set(labels).size,4)
+}
+console.log('PASS all legal letter positions, four distinct letters and Cyrillic choices')
+
+const master=randomBytes(32).toString('hex')
+const server=service(':memory:',[master],async()=>Buffer.from('transport-only'))
+server.listen(0,'127.0.0.1')
+await once(server,'listening')
+try{
+ const base='http://127.0.0.1:'+server.address().port
+ const origin='https://stiffeel.github.io'
+ const call=(path,token='',method='GET',body)=>fetch(base+'/'+path,{headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},method,body:JSON.stringify(body)})
+ for(const file of read('sw.js').split('assets=')[1].split(']')[0].slice(1).replaceAll("'","").split(','))assert.equal((await call(file)).status,200,file)
+ const preflight=await call('session','','OPTIONS')
+ assert.equal(preflight.headers.get('access-control-allow-origin'),origin)
+ assert.equal((await fetch(base+'/health',{headers:{Origin:'https://example.org'}})).headers.get('access-control-allow-origin'),null)
+ const {session}=await (await call('session',master,'POST')).json()
+ const other=(await (await call('session',master,'POST')).json()).session
+ assert.notEqual(session,other)
+ const uid=()=>randomBytes(16).toString('hex')
+ const event={id:uid(),round:uid(),time:Date.now(),seq:1,device:uid(),item:words[0].id,version:1,skill:'recognition',mode:'toCy',reason:'new',hint:false,hard:false,ok:true,repeat:false,ms:600,layout:0,wrong:null}
+ const sync=(key,events,version=0)=>call('sync',key,'POST',{events,version,cursor:0})
+ assert.equal((await sync(session,[event])).status,200)
+ assert.equal((await call('speech',session,'PUT',{voice:'kk-KZ-AigulNeural',region:'eastasia',limit:20,key:uid()})).status,200)
+ assert.equal((await call('reset',session,'POST',{version:0})).status,409)
+ assert.equal((await (await sync(other,[])).json()).events.length,1)
+ assert.equal((await call('reset',session,'POST',{version:0,confirm:'重置学习进度'})).status,200)
+ assert.equal((await sync(other,[event])).status,409)
+ assert.deepEqual((await (await sync(other,[],1)).json()).events,[])
+ assert((await (await call('speech',other)).json()).configured)
+ assert.equal((await call('session',session,'DELETE')).status,200)
+ assert.equal((await call('account',session)).status,401)
+ console.log('PASS offline shell, Pages CORS, two logins, reset confirmation, stale-device rejection, voice retained, session revocation')
+}finally{server.close()}
+
+// Feed recorded event shapes into the real ink handler and count drawing operations.
+const win=new EventTarget(),doc=new EventTarget()
+runInNewContext(read('ink.js'),{window:win,document:doc,devicePixelRatio:2,AbortController,
+ ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},locked:false,parse:Array.from,toggle:()=>''})
+for(let page=0;page<50;page++){
+ let dots=0,strokes=0
+ const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
+ const c={clientWidth:720,getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:720,height:650}),setPointerCapture(){throw Error('capture unavailable')},hasPointerCapture:()=>false}
+ const buttons=Array.from({length:5},()=>({setAttribute(){}}))
+ const host={querySelectorAll:s=>s==='button'?buttons:[c,c],replaceChildren(){}}
+ const ink=win.makeInk(host,'قازاق',false)
+ const point={pointerType:'pen',pointerId:1,clientX:70,clientY:120,timeStamp:1,pressure:.4,buttons:1,preventDefault(){}}
+ c.onpointerdown({...point,pointerType:'touch'})
+ assert.equal(dots,0)
+ c.onpointerdown(point)
+ c.onpointerdown({...point,timeStamp:2,clientX:71})
+ assert.equal(dots,2)
+ c.onpointermove({...point,clientX:72,timeStamp:3})
+ assert.equal(strokes,1)
+ win.dispatchEvent(Object.assign(new Event('pointerup'),{pointerId:1,clientX:72,clientY:120}))
+ assert.equal(ink.active(),false)
+ buttons[2].onclick();assert.equal(dots,1)
+ assert.equal(buttons[3].disabled,false)
+ buttons[3].onclick();assert.equal(dots,2)
+ buttons[4].onclick();assert.equal(dots,0)
+ buttons[2].onclick();assert.equal(dots,2)
+ ink.destroy()
+}
+console.log('PASS 50 ink pages, close pen taps, missed release, capture failure, palm filtering, undo, redo, reversible clear')

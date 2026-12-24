@@ -28,6 +28,7 @@ async function azure({region,key,voice},text){
  const r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
  headers:{'Ocp-Apim-Subscription-Key':key,'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-48kbitrate-mono-mp3','User-Agent':'Tote'},
  body:'<speak version="1.0" xml:lang="kk-KZ"><voice name="'+voice+'">'+text+'</voice></speak>'})
+ if([401,403].includes(r.status))throw Error('azure-auth')
  if(!r.ok||!r.headers.get('content-type')?.startsWith('audio/'))throw Error('speech')
  const bytes=Buffer.from(await r.arrayBuffer())
  if(!bytes.length)throw Error('empty')
