@@ -1,0 +1,8 @@
+ref*
+node_modules/
+.env
+*.sqlite*
+*.local
+audio/
+参考*
+Tote-Codex.md
