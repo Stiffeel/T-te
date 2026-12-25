@@ -10,3 +10,9 @@ CREATE TABLE IF NOT EXISTS events(
  UNIQUE(account,id)
 );
 CREATE INDEX IF NOT EXISTS account_cursor ON events(account,cursor);
+CREATE TABLE IF NOT EXISTS ai_config(account TEXT PRIMARY KEY,secret BLOB NOT NULL,model TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS libraries(account TEXT PRIMARY KEY,rev INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS books(account TEXT,id TEXT,title TEXT,enabled INTEGER,PRIMARY KEY(account,id));
+CREATE TABLE IF NOT EXISTS chapters(account TEXT,id TEXT,book TEXT,title TEXT,enabled INTEGER,PRIMARY KEY(account,id));
+CREATE TABLE IF NOT EXISTS private_words(account TEXT,id TEXT,spelling TEXT,payload TEXT,PRIMARY KEY(account,id),UNIQUE(account,spelling));
+CREATE TABLE IF NOT EXISTS membership(account TEXT,chapter TEXT,word TEXT,PRIMARY KEY(account,chapter,word));

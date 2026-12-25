@@ -33,6 +33,24 @@ for(const x of words){
 }
 console.log('PASS all legal letter positions, four distinct letters and Cyrillic choices')
 
+// Compare the indexed candidates with full edit-distance alignment, including long entries.
+{
+ const {words,resetChoices,closeWords,align}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({words,resetChoices,closeWords,align})')
+ const sample='ٴابپتجچحخدرزسشعفقكگڭ'
+ for(let n=9;n<=17;n++){
+ const ar=sample.slice(0,n)
+ for(const v of [ar,ar.slice(1)+'ب',ar.slice(0,5)+'ي'+ar.slice(6),ar.slice(2)])words.push({ar:v})
+ }
+ resetChoices()
+ for(const w of words){
+ const values=new Set(closeWords(w).map(c=>c.y.ar))
+ for(const y of words){
+ const distance=align(w.ar,y.ar).filter(([a,b])=>a!==b).length
+ assert.equal(values.has(y.ar),distance>0&&distance<=2,w.ar+' '+y.ar)
+ }
+ }
+ console.log('PASS indexed distractors match exhaustive alignment')
+}
 const master=randomBytes(32).toString('hex')
 const server=service(':memory:',[master],async()=>Buffer.from('transport-only'))
 server.listen(0,'127.0.0.1')

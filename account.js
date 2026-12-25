@@ -71,6 +71,7 @@ async function loginAccount(){
 }
 function endSession(){
  put('session',null);sessionStorage.removeItem('token')
+ forgetLibrary()
  configEpoch++;speech={configured:false};clearClips()
  statusText='请重新登录'
  showAccount();showConfig();$('voiceTest')?.remove()
@@ -90,7 +91,7 @@ async function clearProgress(version){
 }
 function resetDialog(){
  const dialog=document.createElement('dialog')
- dialog.innerHTML='<h2>重置学习进度</h2><p>将永久清除'+(prefs.account?'此账户所有设备（包括未同步部分）':'此浏览器')+'的答题记录、复习进度和暂停的练习。保留语音配置与偏好。</p><label>输入“重置”确认<input autocomplete="off" placeholder="重置"></label><div class="tools"><button>取消</button><button class="bad" disabled>永久重置</button></div><small role="alert"></small>'
+ dialog.innerHTML='<h2>重置学习进度</h2><p>将永久清除'+(prefs.account?'此账户所有设备（包括未同步部分）':'此浏览器')+'的答题记录、复习进度和暂停的练习。保留词表、语音配置、OpenAI 配置与偏好。</p><label>输入“重置”确认<input autocomplete="off" placeholder="重置"></label><div class="tools"><button>取消</button><button class="bad" disabled>永久重置</button></div><small role="alert"></small>'
  document.body.append(dialog)
  const [cancel,submit]=dialog.querySelectorAll('button'),input=dialog.querySelector('input')
  dialog.onclose=()=>dialog.remove()

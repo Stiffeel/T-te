@@ -53,16 +53,16 @@ if(previous){
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3>'+btn('首页、题型与答对音效','trainingSettings()')+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用试排 · 待核验'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('词表分词预览','wordPreview()')+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.3 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+'</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('我的词表','openLibrary()')+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.4 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+'</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
-function wordPreview(){
- page(header('词表分词预览','settings()')+
- '<small>仅在本机分词，不上传、不入库。按空白和标点拆分，保留第一次出现的写法和完整词形。</small>'+
+function wordPreview(importing=false){
+ page(header(importing?'导入词汇':'词表分词预览','openLibrary()')+
+ '<small>按空白和标点在本机分词，保留第一次出现的写法和完整词形。'+(importing?'每次最多 250 个不同的词，确认后入库。':'仅预览，不上传、不入库。')+'</small>'+
  '<div class="wordColumns"><label>粘贴托特文、西里尔文或拉丁文<textarea id="sourceWords" maxlength="200000" dir="auto" spellcheck="false" autocorrect="off" autocomplete="off"></textarea></label>'+
  '<label><span id="wordTotal" aria-live="polite">去重结果</span><textarea readonly dir="auto" id="wordOutput"></textarea></label></div>'+
- '<div class="tools">'+btn('清空','clearWords()')+btn('全选结果',"$('wordOutput').focus();$('wordOutput').select()",'primary')+'</div>','wordPreview')
+ '<div class="tools">'+btn('清空','clearWords()')+(importing?btn('核对并导入','prepareImport()','primary'):btn('全选结果',"$('wordOutput').focus();$('wordOutput').select()",'primary'))+'</div>','wordPreview')
  $('sourceWords').oninput=()=>{
  const {items,total}=splitVocabulary($('sourceWords').value)
  $('wordTotal').textContent='共 '+total+' 次 · 去重后 '+items.length+' 词'
@@ -124,7 +124,7 @@ function updateTypes(key,input){
 }
 function special(){
  const list=groups.map(([title,keys])=>'<section><h3>'+title+'</h3><div>'+keys.map(k=>btn(names[k],"start('"+k+"',-1,-1,+$('count').value)")).join('')+'</div></section>').join('')
- page(header('全部训练')+'<div class="catalog"><div class="modeList">'+list+'</div><aside><h3>自选训练</h3>'+
+ page(header('全部训练','home()',btn('我的词表','openLibrary()','flat'))+'<div class="catalog"><div class="modeList">'+list+'</div><aside><h3>自选训练</h3>'+
  select('count','每组题数',counts,prefs.count)+select('mode','题型',Object.entries(names),'join')+
  select('target','目标字母',[[-1,'全部'],...letters.map((l,i)=>[i,l.ar])],-1)+select('pos','字母连接形',[[-1,'随机'],[0,'独立'],[1,'末形'],[2,'首形'],[3,'中形']],-1)+
  btn('开始自选训练',"start($('mode').value,+$('target').value,+$('pos').value,+$('count').value)",'primary')+
@@ -132,7 +132,8 @@ function special(){
 }
 const meaning=item=>item.type==='letter'?'':'<div class="meaning">'+item.zh+'</div>'
 function coverage(){
- return [[words,'词'],[sentences,'句']].map(([list,label])=>{
+ const personal=[...new Set(library.members.map(t=>t.word))].map(id=>records.get(id)).filter(Boolean)
+ return [[coreWords,'词'],[sentences,'句'],...(personal.length?[[personal,'个人词表']]:[])].map(([list,label])=>{
  const n=list.filter(y=>encountered.has(y.id)).length
  const percent=list.length?Math.round(n/list.length*1000)/10:0
  return '<div><div class="row"><span>已见'+label+' '+n+' / '+list.length+'</span><strong>'+percent+'%</strong></div><progress aria-label="'+label+'库覆盖率" value="'+n+'" max="'+list.length+'"></progress></div>'
@@ -153,7 +154,11 @@ const splitLetters=text=>parse(text).map(c=>c===mark?ar(c):'<span>'+ar(c)+'</spa
 function pool(mode){
  let a=mode==='letter'?letters:mode==='sentence'?sentences.filter((y,i)=>i<10||seen.has(y.id)):mode==='transfer'?sentences.slice(10).filter(y=>!seen.has(y.id)):words
  if(auditory(mode))a=(mode==='hearLetter'?letters:words).filter(y=>navigator.onLine===false?clips.has(y.id):speech.configured||available.has(y.id))
- if(mode==='weak')a=[...records.values()].filter(y=>[...cards].some(([k,c])=>k.startsWith(y.id+'/')&&c.weak))
+ if(mode==='weak')a=[...letters,...sentences,...words].filter(y=>[...cards].some(([k,c])=>k.startsWith(y.id+'/')&&c.weak))
+ if(s.scope){
+ const ids=chapterIds(s.scope)
+ a=a.filter(y=>ids.has(y.id))
+ }
  if(['listen','fromCy','join'].includes(mode))a=a.filter(hasChoices)
  if(s.target>=0)a=a.filter(y=>y.ar.includes(letters[s.target].ar))
  if(['letter','hearLetter'].includes(mode)&&s.pos>=0)a=a.filter(y=>forms(y.ar)[s.pos])
@@ -162,7 +167,7 @@ function pool(mode){
 function eligibleModes(){
  return prefs.mix.filter(k=>mixTypes.includes(k)&&pool(k).length)
 }
-async function start(mode,target=-1,pos=-1,count=prefs.count){
+async function start(mode,target=-1,pos=-1,count=prefs.count,scope=null){
  if(auditory(mode)||mode==='mix'&&prefs.mix.every(auditory)){
  const pageNode=root.firstChild
  if(loading)await loading
@@ -174,7 +179,7 @@ async function start(mode,target=-1,pos=-1,count=prefs.count){
  }
  if(get('round')&&!confirm('结束暂停的练习并开始新一组？已提交记录会保留。'))return
  const timed=mode==='mix'
- s={id:uid(),mode,target,pos,timed,count,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),limit:prefs.seconds*1000}
+ s={id:uid(),mode,target,pos,timed,count,scope,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),limit:prefs.seconds*1000}
  if(mode==='mix'?!eligibleModes().length:!pool(mode).length){s=null;return alert(mode==='mix'?'暂无可用题型，请检查语音连接或调整训练偏好。':'当前没有符合条件的材料。')}
  next()
 }
@@ -195,6 +200,16 @@ async function next(){
  }
  if(s.count&&s.n>=s.count)return summary()
  let mode=s.mode
+ if(s.scope&&!library.chapters.some(c=>c.id===s.scope&&c.enabled&&library.books.some(b=>b.id===c.book&&b.enabled))){
+ home();return alert('本章已暂停、移除或尚未同步，请先打开「我的词表」。')
+ }
+ if(s.current&&!records.has(s.current)){
+ if(!privateSession()){home();return alert('请先登录词表所属账户。')}
+ s.current=null;s.elapsed=0;assisted=s.helped=false
+ }
+ if(s.current?.startsWith('private-')&&!words.includes(records.get(s.current))){
+ s.current=null;s.elapsed=0;assisted=s.helped=false
+ }
  if(mode==='mix'){
  if(loading&&!speech.configured&&!eligibleModes().length){const round=s;await loading;if(s!==round)return}
  const allowed=eligibleModes()
@@ -437,7 +452,7 @@ async function summary(){
  const ms=median(a.filter(e=>e.ok).map(e=>e.ms))
  const pairs={}
  for(const e of a)if(e.wrong){let k=e.item+'/'+e.wrong;pairs[k]=(pairs[k]||0)+1}
- page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i).ar)).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(breakdown?'<details><summary>各题型正确率（含复习）</summary>'+breakdown+'</details>':'')+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再练薄弱项',"start('weak')",'primary')+nav(0),'summaryPage')
+ page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i)?.ar||'—')).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(breakdown?'<details><summary>各题型正确率（含复习）</summary>'+breakdown+'</details>':'')+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再练薄弱项',"start('weak')",'primary')+nav(0),'summaryPage')
  if(total>first)root.querySelector('.reviewRound').onclick=()=>openHistory(id,total,first)
 }
 document.addEventListener('visibilitychange',()=>{

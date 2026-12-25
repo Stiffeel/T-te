@@ -79,14 +79,60 @@ function choiceSet(x,mode,position=-1){
  if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>parse(v).join(''))).size!==4)throw Error('无法生成唯一选项')
  return {options,labels}
 }
-const neighbors=new Map()
+const neighbors=new Map(),nearIndex=new Map()
+// Any pair within two edits has a common subsequence after at most two deletions.
+// For long words at least one of the first three four-letter blocks stays intact.
+function deletionKeys(text){
+ const keys=new Set([text])
+ for(let i=0;i<text.length;i++){
+ const shorter=text.slice(0,i)+text.slice(i+1)
+ keys.add(shorter)
+ for(let j=i;j<shorter.length;j++)keys.add(shorter.slice(0,j)+shorter.slice(j+1))
+ }
+ return keys
+}
+function resetChoices(){
+ neighbors.clear();nearIndex.clear()
+ function add(key,w){
+ if(!nearIndex.has(key))nearIndex.set(key,[])
+ nearIndex.get(key).push(w)
+ }
+ for(const w of words){
+ const text=w.ar
+ if(text.length<=13)for(const key of deletionKeys(text))add(key,w)
+ if(text.length>=10)for(let i=0;i+4<=text.length;i++)add('#'+text.slice(i,i+4),w)
+ }
+}
+function candidatesNear(text){
+ const keys=text.length<12?deletionKeys(text):[0,4,8].map(i=>'#'+text.slice(i,i+4))
+ const found=new Set()
+ for(const key of keys)for(const w of nearIndex.get(key)||[])found.add(w)
+ return found
+}
+if(typeof words!=='undefined')resetChoices()
+// Banded edit distance. For four-way choices we only need exact values up to two.
+function nearDistance(a,b){
+ if(Math.abs(a.length-b.length)>2)return 3
+ let prev=Array.from({length:b.length+1},(_,i)=>i)
+ for(let i=1;i<=a.length;i++){
+ const row=[i]
+ let best=3
+ for(let j=Math.max(1,i-2);j<=Math.min(b.length,i+2);j++){
+ row[j]=Math.min((row[j-1]??3)+1,(prev[j]??3)+1,prev[j-1]+Number(a[i-1]!==b[j-1]))
+ best=Math.min(best,row[j])
+ }
+ if(best>2)return 3
+ prev=row
+ }
+ return prev[b.length]
+}
 function closeWords(x){
  if(!neighbors.has(x)){
  const list=new Map()
- for(const y of words){
- const key=parse(y.ar).join('')
+ for(const y of candidatesNear(x.ar)){
+ const key=y.ar
  if(list.has(key)||Math.abs(key.length-x.ar.length)>2)continue
- const distance=align(x.ar,key).filter(([a,b])=>a!==b).length
+ const distance=nearDistance(x.ar,key)
  if(distance&&distance<=2)list.set(key,{y,distance})
  }
  neighbors.set(x,[...list.values()])
@@ -96,7 +142,7 @@ function closeWords(x){
 const hasChoices=x=>closeWords(x).length>=3
 function choices(x,pool,strict=false){
  const near=['بپتني','جچح','درز','سش','عف','قكگڭ','وۆۇۋ','ىياە','لما','ەھح']
- const candidates=strict?closeWords(x):pool.filter(y=>y!==x&&y.ar!==x.ar).map(y=>({y,distance:x.type==='letter'?(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?0:1):align(x.ar,y.ar).filter(([a,b])=>a!==b).length}))
+ const candidates=strict?closeWords(x):pool.filter(y=>y!==x&&y.ar!==x.ar).map(y=>({y,distance:x.type==='letter'?(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?0:1):nearDistance(x.ar,y.ar)}))
  const score=({y,distance})=>distance*10+Math.abs(x.ar.length-y.ar.length)-Math.min(4,errors.get(x.id+'/'+y.id)||0)
  return shuffle([x,...shuffle(candidates).sort((a,b)=>score(a)-score(b)).slice(0,3).map(c=>c.y)])
 }

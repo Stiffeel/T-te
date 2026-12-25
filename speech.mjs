@@ -11,13 +11,13 @@ export function accounts(){
 function derive(token,account){
  return hkdfSync('sha256',token,account,'Tote Azure speech v1',32)
 }
-function seal(key,token,account){
+export function seal(key,token,account){
  const nonce=randomBytes(12)
  const cipher=createCipheriv('aes-256-gcm',derive(token,account),nonce)
  const data=Buffer.concat([cipher.update(key,'utf8'),cipher.final()])
  return Buffer.concat([nonce,cipher.getAuthTag(),data])
 }
-function open(blob,token,account){
+export function open(blob,token,account){
  const cipher=createDecipheriv('aes-256-gcm',derive(token,account),blob.slice(0,12))
  cipher.setAuthTag(blob.slice(12,28))
  return Buffer.concat([cipher.update(blob.slice(28)),cipher.final()]).toString('utf8')

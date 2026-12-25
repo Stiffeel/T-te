@@ -14,10 +14,11 @@ function transact(fn,withReview=false){
 async function initialize(){
  put('device',device)
  db=await new Promise((resolve,reject)=>{
- const r=indexedDB.open('Tote1',3)
+ const r=indexedDB.open('Tote1',4)
  r.onblocked=()=>{document.getElementById('app').textContent='请关闭其他 Töte 标签页，以完成本机记录升级。'}
  r.onupgradeneeded=e=>{
- r.result.createObjectStore('reviews')
+ r.result.createObjectStore('library')
+ if(e.oldVersion<3)r.result.createObjectStore('reviews')
  if(e.oldVersion>=2)return
  const store=r.result.objectStoreNames.contains('events')?r.transaction.objectStore('events'):r.result.createObjectStore('events',{keyPath:'id'})
  store.createIndex('round','round')
@@ -28,6 +29,7 @@ async function initialize(){
  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
  })
  db.onversionchange=()=>db.close()
+ await restoreLibrary()
  replay(await transact(s=>s.getAll()))
 }
 // First presentation counts towards coverage even if skipped. It never schedules a review.
@@ -58,7 +60,8 @@ async function sync(){
  }
  if(!r.ok)throw Error('同步失败，请检查账户')
  const data=await r.json()
- if(data.account!==prefs.account)throw Error('账户不匹配')
+ if(data.account!==prefs.account||token!==sessionKey())throw Error('账户不匹配')
+ if(data.libraryVersion>library.rev)await refreshLibrary()
  changed ||= data.events.some(e=>!pending.some(p=>p.id===e.id))
  await transact(s=>{for(const e of [...pending,...data.events])s.put({...e,pending:0,synced:true})})
  put('cursor',data.cursor)

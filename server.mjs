@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url'
 const read=name=>readFileSync(new URL(name,import.meta.url))
 const records=runInNewContext(read('bank.js')+';records')
 const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json'}
-const files=new Set('index.html bank.js engine.js scheduler.js app.js review.js account.js playback.js storage.js phonetic.js general.js ink.js style.css icon.svg app.webmanifest sw.js'.split(' '))
+const files=new Set('index.html vocab.js library.js bank.js engine.js scheduler.js app.js review.js account.js playback.js storage.js phonetic.js general.js ink.js style.css icon.svg app.webmanifest sw.js'.split(' '))
 export function service(path,tokens,synthesize){
  const db=new DatabaseSync(path)
  db.exec(read('schema.sql').toString())
@@ -28,7 +28,7 @@ export function service(path,tokens,synthesize){
  res.writeHead(200,{'Content-Type':types[name.split('.').pop()]+'; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
  return res.end(read(name))
  }
- if(!['health','session','account','reset','speech','available','sync'].includes(name)&&!name.startsWith('audio/')){
+ if(!['health','session','account','reset','speech','available','ai','models','proofread','library','sync'].includes(name)&&!name.startsWith('audio/')){
  res.writeHead(404);return res.end()
  }
  let body=''

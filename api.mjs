@@ -1,3 +1,4 @@
+import {libraryStore} from './library.mjs'
 import {createHash,randomBytes} from 'node:crypto'
 import {speechStore} from './speech.mjs'
 const digest=value=>createHash('sha256').update(value).digest('hex')
@@ -9,8 +10,9 @@ const fresh=()=>randomBytes(32).toString('hex')
 export function createApi({db,records,tokens,atomic,synthesize,offline=()=>null,origins=[]}){
 const id=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s)
 const fields='id device seq time item version mode skill round reason repeat hint layout ok hard wrong ms'.split(' ')
-function clean(e){
- if(!id(e.id)||!id(e.device)||!id(e.round)||!records.has(e.item)||e.wrong!==null&&!records.has(e.wrong)||
+const library=libraryStore(db,records,atomic)
+function clean(e,account){
+ if(!id(e.id)||!id(e.device)||!id(e.round)||!library.item(account,e.item)||e.wrong!==null&&!library.item(account,e.wrong)||
  !['ok','hard','hint','repeat'].every(k=>typeof e[k]==='boolean')||
  !['seq','time','ms','version','layout'].every(k=>Number.isSafeInteger(e[k])&&e[k]>=0)||
  !['mode','skill','reason'].every(k=>typeof e[k]==='string'&&/^[a-zA-Z]{1,24}$/.test(e[k])))throw Error()
@@ -59,6 +61,7 @@ function clean(e){
  })
  return reply(200,{version:version+1})
  }
+ if(['library','ai','proofread','models'].includes(name))return library.route(account,token,name,method,body,reply)
  if(name==='speech'){
  if(method==='GET')return reply(200,speech.info(account))
  if(method==='DELETE'){speech.remove(account);return reply(200,{configured:false})}
@@ -67,7 +70,7 @@ function clean(e){
  catch(e){return reply(e.message==='limit'?429:422,feedback(e))}
  }
  if(name.startsWith('audio/')&&method==='GET'){
- const item=records.get(decodeURIComponent(name.slice(6)))
+ const item=library.item(account,decodeURIComponent(name.slice(6)))
  if(!item)return reply(404)
  let data
  try{data=await speech.audio(account,token,item)||offline(item,true)}catch(e){return reply(e.message==='limit'?429:502,feedback(e))}
@@ -82,11 +85,11 @@ function clean(e){
  const {cursor,events,version=0}=JSON.parse(body)
  if(version!==revision(account))return reply(409,{version:revision(account),account})
  if(!Number.isSafeInteger(cursor)||cursor<0||!Array.isArray(events)||events.length>50)throw Error()
- const rows=events.map(clean)
+ const rows=events.map(e=>clean(e,account))
  if(rows.length)atomic(()=>{for(const row of rows)insert.run(account,row.id,JSON.stringify(row))})
  const page=pull.all(account,cursor),more=page.length>100
  if(more)page.pop()
- return reply(200,{account,cursor:page.at(-1)?.cursor??cursor,more,events:page.map(r=>JSON.parse(r.payload))})
+ return reply(200,{account,libraryVersion:library.version(account),cursor:page.at(-1)?.cursor??cursor,more,events:page.map(r=>JSON.parse(r.payload))})
  }catch{return reply(400)}
  }
 }

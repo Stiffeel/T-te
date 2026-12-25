@@ -374,3 +374,50 @@ main>nav button{padding-block:5px}
 .wordColumns textarea{flex:1;min-height:0;min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;resize:none;font:1.2rem/1.6 "Geeza Pro",Tahoma,sans-serif;unicode-bidi:plaintext}
 .wordColumns textarea[readonly]{background:#f5f8f6}
 @media(min-width:760px){.wordColumns{grid-template-columns:1fr 1fr;grid-template-rows:1fr}}
+/* Personal vocabulary */
+.libraryPage{height:100dvh;display:flex;flex-direction:column;overflow:auto}
+.libraryPage>header{flex:none}
+.libraryGrid{display:grid;grid-template-columns:minmax(245px,31%) minmax(0,1fr);gap:clamp(18px,4vw,48px);min-height:0;flex:1}
+.libraryGrid aside,.chapterBody,#draftRows{overflow:auto;overscroll-behavior:contain;min-height:0}
+.libraryGroup{padding:10px 12px 0;border:1px solid var(--line);border-radius:16px;margin-bottom:12px}
+.libraryGroup select{max-width:100%;width:100%;padding:8px}
+.libraryGroup .tools{margin:2px 0}
+.libraryGroup .flat,.chapterRow button{font-size:.87rem;color:var(--green)}
+.addWords{color:white;background:var(--green);border-radius:30px}
+#libStatus,#proofStatus,#aiNotice{color:var(--green);margin:8px 0;overflow-wrap:anywhere}
+.chapterRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.chapterRow .ar{font-size:1.55rem}
+.aiBox{width:min(100%,600px);margin:20px auto}
+.aiBox label>*{width:63%}
+.aiBox p{margin-bottom:20px}
+.aiBox small{margin:12px 0}
+.draftPage{overflow:hidden}
+.draftPage>.tools{flex-wrap:nowrap}
+#draftRows{flex:1}
+.draftRow{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1.1fr 1.4fr;gap:4px 10px;padding:12px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px}
+.draftRow label{min-width:0;flex-direction:column;align-items:stretch;border:0;padding:0;gap:4px;font-size:.81rem;color:var(--gray)}
+.draftRow label:first-child{flex-direction:row-reverse;align-items:center;justify-content:start;gap:8px;color:var(--green);font-size:1.05rem;overflow-wrap:anywhere}
+.draftRow label:first-child input{flex:none}
+.draftRow input:not([type=checkbox]){width:100%;padding:6px 8px;font-size:1rem;color:#141414;border-radius:10px}
+.draftRow input[dir=rtl]{font-size:1.3rem}
+.draftRow small{grid-column:1/-1;overflow-wrap:anywhere}
+.draftRow.needsEdit{border-color:#d6b590}
+.draftRow.needsEdit small{color:#8f4e17}
+.draftPage footer{display:flex;align-items:center;gap:12px;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+.draftPage footer button{width:auto;padding-inline:20px;flex:none}
+@media(max-width:759px){
+ .libraryGrid{display:block;overflow:auto}
+ .libraryGrid aside,.chapterBody{overflow:visible}
+ .libraryGroup{margin-bottom:6px;padding-top:2px}
+ .draftRow{grid-template-columns:1fr 1fr}
+ .draftRow label:first-child{grid-column:1/-1}
+ .draftPage>.tools{gap:4px;margin:6px 0}
+ .draftPage>.tools button{font-size:.83rem;padding:5px}
+ .draftPage small{font-size:.8rem}
+ .draftPage footer button{padding-inline:13px}
+}
+#coverage:has(>div:nth-child(3))>div:last-child{grid-column:1/-1}
+@media(min-width:760px){
+ #coverage:has(>div:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ #coverage:has(>div:nth-child(3))>div:last-child{grid-column:auto}
+}
