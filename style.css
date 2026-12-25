@@ -432,3 +432,24 @@ main>nav button{padding-block:5px}
 .proofPanel progress{margin:20px 0;width:100%}
 .proofPanel .tools{flex-wrap:wrap}
 .proofPanel .tools button{flex:1 0 125px}
+.hero .mixSettings{width:auto;min-height:32px;margin:-4px -4px -4px 0;padding:4px 7px;background:transparent;color:#e3f2e9;font-size:.88rem}
+.heroActions{display:flex;align-items:stretch;gap:7px}
+.heroActions button{flex:1;padding:7px 8px;line-height:1.26}
+.heroActions .resumeOther{background:#ffffff1a;border:1px solid #ffffff59;font-size:.85rem}
+.exerciseHead:has(#seconds){position:sticky;top:0;z-index:5;background:white;text-align:center;row-gap:6px;min-height:56px}
+.exerciseHead h3 small{font-size:.77rem;line-height:1.35;font-weight:450;white-space:nowrap}
+#seconds{display:block;min-width:76px;padding:5px 9px;border-radius:12px;background:#e4f2eb;color:var(--green);font-size:1.3rem;font-weight:650;white-space:nowrap}
+#seconds.no{background:#fcece5;color:#aa3620}
+#timeBar{grid-column:1/-1;appearance:none;border:0;background:#e8eeeb;border-radius:5px;overflow:hidden}
+#timeBar::-webkit-progress-bar{background:#e8eeeb}
+#timeBar::-webkit-progress-value{background:var(--green)}
+.exerciseHead:has(.no) #timeBar::-webkit-progress-value{background:#bb4225}
+.mixWarning{font-size:.78rem;text-align:center;margin:0 0 6px}
+@media(max-width:600px){
+ .dashboard .hero .mixSettings{min-height:32px}
+ .exerciseHead:has(#seconds){padding-top:env(safe-area-inset-top);margin-top:calc(0px - env(safe-area-inset-top))}
+ .exerciseHead:has(#seconds)>div{gap:0}
+ .exerciseHead:has(#seconds) h3{font-size:clamp(.84rem,3.8vw,1rem)}
+ #seconds{font-size:1.1rem;min-width:60px;padding-inline:5px}
+}
+@media(max-width:360px){.exerciseHead:has(#seconds) .flat{padding-inline:1px;font-size:.8rem}}

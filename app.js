@@ -34,12 +34,20 @@ function stop(){
  silence()
  clearTimeout(timeout);clearInterval(clock);ink?.destroy();ink=null
 }
+function adaptiveCard(saved){
+ const continuing=saved?.mode==='mix'&&!saved.scope&&!(saved.target>=0)
+ const count=continuing?saved.count:prefs.count&&Math.max(prefs.count,prefs.mix.length)
+ const label=prefs.mix.length+' 种题型 · 每题 '+prefs.seconds+' 秒 · '+(count?count+' 题':'不限题数')
+ const secondary=saved&&!continuing?btn('继续 · '+(saved.scope?'本章':'')+names[saved.mode],'resume()','resumeOther'):''
+ return '<div class="hero"><div class="row"><h2>自适应训练</h2>'+btn('题型设置 ›','trainingSettings()','mixSettings')+'</div><p>'+label+'</p><div class="heroActions">'+
+ btn(continuing?'继续混合训练 · 已答 '+saved.n+' 题':'开始混合训练',continuing?'resume()':"start('mix')",'startMix')+secondary+'</div></div>'
+}
 function home(){
  stop();s=null
  const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
  page('<header><h1>Töte</h1>'+btn(icon('stats')+'查看进度','stats()','flat progressLink')+'</header><small>今日学习</small>'+
  statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?cs.filter(c=>c.weak).length:'—','薄弱项目'],[pct(today),'识别准确率']])+
- '<div class="hero"><h2>自适应训练</h2><p>'+(saved?'已完成 '+saved.n+' 题 · '+names[saved.mode]:'每题 '+prefs.seconds+' 秒 · '+(prefs.count?prefs.count+' 题':'不限题数'))+'</p>'+btn(saved?'继续练习':'开始练习',saved?'resume()':"start('mix')")+'</div><div class="tiles">'+
+ adaptiveCard(saved)+'<div class="tiles">'+
  prefs.pins.map(k=>btn(icon(tile[k]?.[0]||'book')+'<h3>'+names[k]+'</h3><small>'+(tile[k]?.[1]||'专项训练')+'</small>',"start('"+k+"')")).join('')+'</div>'+nav(0),'dashboard')
 }
 // Replace discontinued vocabulary questions in saved sessions without losing results.
@@ -53,7 +61,7 @@ if(previous){
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3><div class="settingLinks">'+btn(icon('book')+'我的词表','openLibrary()')+btn('首页、题型与答对音效','trainingSettings()')+'</div>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用布局'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.5</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.6</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
@@ -107,13 +115,15 @@ const mixTypes=Object.keys(tile).filter(k=>!['weak','transfer'].includes(k))
 const defaultPins=['toCy','fromCy','listen','flash','spell','blind','dictate','read']
 if(!prefs.pins||(!prefs.customPins&&prefs.pins.join()===Object.keys(tile).slice(0,8).join()))prefs.pins=defaultPins.slice()
 prefs.mix??=['letter','join','copy','hearLetter','read','dictate','flash','sentence',...(prefs.cy?['toCy']:[])]
-prefs.seconds??=20
+if(!Number.isFinite(prefs.seconds)||prefs.seconds<=0)prefs.seconds=20
 prefs.answerAudio??=true
 function trainingSettings(){
  const list=(key,keys)=>keys.map(k=>'<label>'+names[k]+'<input type="checkbox" value="'+k+'" '+(prefs[key].includes(k)?'checked':'')+' onchange="updateTypes(\''+key+'\',this)"></label>').join('')
- page(header('训练偏好','settings()')+'<div class="preferences trainingPrefs"><div class="settingsPane"><h3>首页快捷练习</h3><small>最多 8 项，按勾选顺序排列。</small>'+list('pins',Object.keys(tile))+'</div>'+
- '<div class="settingsPane"><h3>自适应训练</h3>'+select('secondsPerItem','每题倒计时',[5,10,15,20,30,45,60,90].map(t=>[t,t+' 秒']),prefs.seconds)+
- '<small>每轮随机遍历已勾选的可用题型。无发音时跳过听力题。</small>'+list('mix',mixTypes)+'</div><div class="settingsPane">'+effectPanel()+'</div></div>'+nav(3),'settingsPage')
+ page(header('训练偏好','settings()')+'<div class="preferences trainingPrefs">'+
+ '<div class="settingsPane"><h3>自适应训练 · 混合题型</h3>'+select('secondsPerItem','每题倒计时',[5,10,15,20,30,45,60,90].map(t=>[t,t+' 秒']),prefs.seconds)+
+ '<small>同一组随机混排，每轮各出一次。每组至少覆盖一轮。无可用语音时跳过听力题。</small>'+list('mix',mixTypes)+'</div>'+
+ '<div class="settingsPane"><h3>首页快捷练习</h3><small>仅调整首页入口，不影响自适应题型。最多 8 项。</small>'+list('pins',Object.keys(tile))+'</div>'+
+ '<div class="settingsPane">'+effectPanel()+'</div></div>'+nav(3),'settingsPage')
  $('secondsPerItem').onchange=e=>setPref('seconds',+e.target.value)
  bindEffect()
 }
@@ -173,7 +183,7 @@ function eligibleModes(){
  return prefs.mix.filter(k=>mixTypes.includes(k)&&pool(k).length)
 }
 async function start(mode,target=-1,pos=-1,count=prefs.count,scope=null){
- if(auditory(mode)||mode==='mix'&&prefs.mix.every(auditory)){
+ if(auditory(mode)||mode==='mix'&&prefs.mix.some(auditory)&&!speech.configured){
  const pageNode=root.firstChild
  if(loading)await loading
  if(!pageNode.isConnected)return
@@ -182,13 +192,21 @@ async function start(mode,target=-1,pos=-1,count=prefs.count,scope=null){
  return
  }
  }
- if(get('round')&&!confirm('结束暂停的练习并开始新一组？已提交记录会保留。'))return
+ const saved=get('round')
+ if(saved&&!confirm('结束暂停的「'+names[saved.mode]+'」，开始新的「'+names[mode]+'」？已提交记录会保留。'))return
  const timed=mode==='mix'
  s={id:uid(),mode,target,pos,timed,count,scope,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),limit:prefs.seconds*1000}
  if(mode==='mix'?!eligibleModes().length:!pool(mode).length){s=null;return alert(mode==='mix'?'暂无可用题型，请检查语音连接或调整训练偏好。':'当前没有符合条件的材料。')}
  next()
 }
-function resume(){s=get('round');s.timed=s.mode==='mix';s.limit??=prefs.seconds*1000;s.historyStart??=s.n;next()}
+function resume(){
+ s=get('round')
+ if(!s)return home()
+ s.timed=s.mode==='mix'
+ if(s.timed)s.limit=prefs.seconds*1000
+ s.historyStart??=s.n
+ return next()
+}
 function save(){put('round',s)}
 function pause(){
  if(!s||s.saving||reviewDialog||ink?.active()||ink?.dirty()&&!locked&&!confirm('退出会清空本题笔迹。继续吗？'))return
@@ -203,6 +221,7 @@ async function next(){
  if(!s)return
  if(!speech.configured&&!available.size){home();return alert('请先连接账户并加载发音，再继续听力练习。')}
  }
+ s.timed=s.mode==='mix'
  if(s.count&&s.n>=s.count)return summary()
  let mode=s.mode
  if(s.scope&&!library.chapters.some(c=>c.id===s.scope&&c.enabled&&library.books.some(b=>b.id===c.book&&b.enabled))){
@@ -216,16 +235,22 @@ async function next(){
  s.current=null;s.elapsed=0;assisted=s.helped=false
  }
  if(mode==='mix'){
- if(loading&&!speech.configured&&!eligibleModes().length){const round=s;await loading;if(s!==round)return}
+ if(loading&&!speech.configured&&prefs.mix.some(auditory)&&!eligibleModes().length){const round=s;await loading;if(s!==round)return}
  const allowed=eligibleModes()
  if(!allowed.length){home();return alert('所选题型暂无可用材料，请检查语音连接或调整训练偏好。')}
  if(s.current&&(!allowed.includes(s.actual)||!pool(s.actual).some(y=>y.id===s.current))){
  s.current=null;s.elapsed=0;assisted=s.helped=false
  }
- const signature=allowed.join(',')
+ s.activeModes=allowed
+ if(s.count&&s.n===0)s.count=Math.max(s.count,allowed.length)
  if(!s.current){
- if(!s.bag?.length||signature!==s.signature){
- s.bag=shuffle(allowed);s.signature=signature
+ const signature=allowed.join(',')
+ if(!s.bag?.length||signature!==s.signature||!s.bag.every(k=>allowed.includes(k))){
+ s.bag=shuffle(allowed)
+ s.signature=signature
+ // Keep the first draw of a new cycle different from the last question.
+ const end=s.bag.length-1
+ if(end>0&&s.bag[end]===s.actual)[s.bag[0],s.bag[end]]=[s.bag[end],s.bag[0]]
  }
  mode=s.bag.pop()
  }
@@ -240,9 +265,14 @@ async function next(){
  m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':hasChoices(x)?'join':'toCy'):mode
  Object.assign(s,{current:x.id,actual:m,reason});save()
  }
- const counter=s.timed?'<span id="seconds">'+Math.max(0,Math.ceil((s.limit-(s.elapsed||0))/1000))+' 秒</span>':(s.n+1)+' / '+(s.count||'∞')
- page('<header class="exerciseHead"><div>'+btn('暂停','pause()','flat')+previousButton()+'</div><h3>'+names[m]+'</h3><span>'+counter+'</span></header>'+(s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="practiceBody"><div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div><div class="row" id="skip"><div id="guide" class="center"></div>'+btn('跳过','skip()','flat')+'</div></div>','practice')
+ const position=(s.n+1)+' / '+(s.count||'∞')
+ const counter=s.timed?'<span id="seconds" role="timer" aria-label="本题剩余时间"></span>':position
+ const mixInfo=s.timed?'<small>混合 '+s.activeModes.length+' 种 · '+position+'</small>':''
+ const excluded=s.timed?prefs.mix.filter(k=>!s.activeModes.includes(k)):[]
+ const warning=excluded.length?'<small class="mixWarning">暂不可用 · '+excluded.map(k=>names[k]).join('、')+'</small>':''
+ page('<header class="exerciseHead"><div>'+btn('暂停','pause()','flat')+previousButton()+'</div><h3>'+mixInfo+names[m]+'</h3><span>'+counter+'</span>'+(s.timed?'<progress id="timeBar" aria-label="本题剩余时间" max="'+s.limit+'"></progress>':'')+'</header>'+warning+(!s.timed&&s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="practiceBody"><div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div><div class="row" id="skip"><div id="guide" class="center"></div>'+btn('跳过','skip()','flat')+'</div></div>','practice')
  root.dataset.mode=m
+ if(s.timed)paintTimer(s.limit-(s.elapsed||0))
  if(silent(m))$('sound').hidden=true
  const task=$('task'),prompt=t=>'<div class="prompt" id="question">'+t+'</div>'
  if(['copy','flash','spell','dictate'].includes(m)){
@@ -299,10 +329,16 @@ function beginAnswer(){
 function tick(){
  if(document.hidden||reviewDialog||locked||!started||!s?.timed)return
  const ms=s.limit-(performance.now()-started)
- const label=$('seconds')
- label.textContent=Math.max(0,Math.ceil(ms/1000))+' 秒'
- label.classList.toggle('no',ms<=5000)
+ paintTimer(ms)
  if(ms<=0)answer(false)
+}
+function paintTimer(ms){
+ const label=$('seconds'),bar=$('timeBar')
+ const value=Math.max(0,Math.min(s.limit,ms))
+ const text=Math.ceil(value/1000)+' 秒'
+ if(label.textContent!==text)label.textContent=text
+ label.classList.toggle('no',value<=5000)
+ bar.value=value
 }
 function showGuide(){
  if(locked)return
@@ -381,7 +417,7 @@ async function answer(ok,hard=false,wrong=null){
  $('slots').replaceChildren(...spellingDiff(x.ar,$('field').value).children)
  }
  }
- if(s.timed)$('seconds').textContent=Math.ceil(Math.max(0,s.limit-ms)/1000)+' 秒'
+ if(s.timed)paintTimer(s.limit-ms)
  const e={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:x.id,version:1,mode:m,skill:skill(m),round:s.id,reason:expired?'timeout':reason,repeat:s.used.includes(x.id),hint:assisted||['copy','ink'].includes(m),layout:prefs.layout,ok,hard,wrong,ms}
  put('seq',e.seq)
  $('guide').replaceChildren();$('skip').style.display='none'
@@ -481,4 +517,4 @@ document.addEventListener('visibilitychange',()=>{
 })
 addEventListener('beforeunload',e=>{if(ink?.dirty()&&!locked){e.preventDefault();e.returnValue=''}})
 initialize().then(()=>{home();sync();loadAudio()}).catch(()=>{root.textContent='无法打开本机学习记录，请允许此页面使用浏览器存储。'})
-if(location.protocol!=='file:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')
+if(location.protocol!=='file:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
