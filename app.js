@@ -295,7 +295,6 @@ function refreshProgress(){
 }
 const silent=m=>isMeaning(m)||['copy','toCy','fromCy','spell','read','join'].includes(m)||(!prefs.autoplay&&!auditory(m)&&m!=='letter')
 const splitLetters=text=>parse(text).map(c=>c===mark?ar(c):'<span>'+ar(c)+'</span>').join('')
-const canHear=y=>navigator.onLine===false?clips.has(y.id):speech.configured||available.has(y.id)
 function pool(mode){
  let a=mode==='letter'?letters:words
  if(auditory(mode))a=(mode==='hearLetter'?letters:words).filter(canHear)
@@ -319,7 +318,8 @@ async function start(mode,target=-1,pos=-1,count=prefs.count,scope=null){
  const pageNode=root.firstChild
  if(loading)await loading
  if(!pageNode.isConnected)return
- if(mode!=='mix'&&!speech.configured&&!(mode==='hearLetter'?letters:words).some(y=>available.has(y.id))){
+ if(mode!=='mix'&&!speech.configured&&!(mode==='hearLetter'?letters:words).some(canHear)){
+ if(!sessionKey())return alert('内置发音未加载，请联网刷新后重试。')
  if(confirm('听力训练需要语音服务，是否前往设置连接账户并配置 Azure？')){settings();$('accountPanel').scrollIntoView()}
  return
  }
@@ -348,10 +348,10 @@ function pause(){
 async function next(){
  stop();choiceView=null;revealedMs=null;answerPlayback=null;locked=false;started=0;assisted=!!s?.helped
  if(!s)return
- if(auditory(s.mode)&&!speech.configured&&!available.size){
+ if(auditory(s.mode)&&!speech.configured){
  if(loading)await loading
  if(!s)return
- if(!speech.configured&&!available.size){home();return alert('请先连接账户并加载发音，再继续听力练习。')}
+ if(!pool(s.mode).length){home();return alert('暂无可用发音，请联网刷新后再继续听力练习。')}
  }
  s.timed=s.mode==='mix'
  if(s.count&&s.n>=s.count)return summary()
@@ -622,7 +622,7 @@ function answerSound(){
  }
  host.prepend(play)
  }
- if(!prefs.answerAudio||!speech.configured&&!loading&&!available.has(item.id)){
+ if(!prefs.answerAudio||!loading&&!canHear(item)){
  manual()
  return
  }

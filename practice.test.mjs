@@ -16,7 +16,7 @@ class Audio{
  async play(){this.paused=false}
 }
 const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
-const ctx=createContext({console,innerHeight:740,document,window:{isSecureContext:true},navigator:{},screen:{},location:new URL('https://stiffeel.github.io/T-te/'),
+const ctx=createContext({console,AbortSignal,innerHeight:740,document,window:{isSecureContext:true},navigator:{},screen:{},location:new URL('https://stiffeel.github.io/T-te/'),
  indexedDB,URL,Audio,localStorage:storage,sessionStorage:storage,crypto,performance,setInterval:()=>0,clearInterval,setTimeout,clearTimeout,scrollTo(){},addEventListener(){},alert:v=>assert.fail(v),confirm:()=>true})
 const run=code=>runInContext(code,ctx)
 const $=id=>document.getElementById(id)
@@ -407,3 +407,44 @@ assert.match(document.querySelector('.masteryRow').textContent,/音 → 字✓/)
 assert.equal(run('dueCount([...cards])'),0)
 document.querySelector('.weakDetails').close()
 console.log('PASS soft vowels, reference combinations, stable replay text and per-word progress')
+
+// Use the actual packaged MP3s in a new browser profile with no cloud credentials.
+{
+ const pack=JSON.parse(readFileSync('guest-voice.json','utf8'))
+ const bank=run('Array.from(records.values()).filter(w=>!w.id.startsWith("private-"))')
+ assert.deepEqual(Object.keys(pack).sort(),Array.from(bank,w=>w.id).sort())
+ for(const w of bank){
+ const [cue,base64]=pack[w.id]
+ assert.equal(cue,w.cue||w.cy)
+ const bytes=Buffer.from(base64,'base64')
+ assert(bytes.length>1000&&bytes.length%144===0)
+ for(let i=0;i<bytes.length;i+=144)assert.equal(bytes.readUInt32BE(i),0xfff364c4)
+ }
+ const requests=[]
+ ctx.fetch=async(path,opt)=>{
+ requests.push(path)
+ assert.equal(opt.credentials,'omit')
+ return {ok:true,json:async()=>pack}
+ }
+ run("home();put('round',null);sessionStorage.removeItem('token');put('session',null);clearClips();guestRequest=null;pronounce=realPronounce;speech={configured:false};prefs.answerAudio=true;prefs.auto=false")
+ await run('loadAudio()')
+ assert.equal(run('guestClips.size'),101)
+ ctx.navigator.onLine=false
+ assert.equal(run("canHear({id:'private-test'})"),false)
+ for(const mode of ['listen','hearLetter','dictate']){
+ await run("start('"+mode+"')")
+ await until(()=>run('started>0'))
+ assert.equal(run('speaker.src'),'data:audio/mpeg;base64,'+pack[run('x.id')][1])
+ assert.equal(run('s.mode'),mode)
+ run("home();put('round',null)")
+ }
+ await run("start('toZh')")
+ await run("answer(false)")
+ assert.equal(run('speaker.src'),'data:audio/mpeg;base64,'+pack[run('x.id')][1])
+ run('home();alphabet(34,true)')
+ await until(()=>run('speaker.src').endsWith(pack[run('alphabetItems[34].id')][1]))
+ assert.deepEqual(requests,['guest-voice.json'])
+ run("sessionStorage.setItem('token','test')")
+ assert(!run('guestClip(words[0])'))
+ console.log('PASS guest audio pack matches all built-ins, offline listening, dictation, answers, combinations and no API calls')
+}

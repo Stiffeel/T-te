@@ -85,7 +85,7 @@ function openHistory(round,total,first=0){
  content.insertAdjacentHTML('beforeend','<div class="pastKey"><small>正确答案</small>'+ar(item.ar)+aux(item)+'</div>')
  }
  content.insertAdjacentHTML('beforeend',meaning(item))
- if(speech.configured||available.has(item.id)){
+ if(canHear(item)){
  const audioHost=document.createElement('div'),listen=document.createElement('button')
  audioHost.className='sound';listen.textContent='重听本题'
  listen.onclick=()=>pronounce(item,audioHost,true,false,playback)

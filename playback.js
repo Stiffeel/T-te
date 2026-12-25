@@ -37,7 +37,7 @@ function voicePanel(){
 function showConfig(message=''){
  if(!$('voiceInfo'))return
  const ok=canConnect&&serviceBase()&&sessionKey()
- $('voiceInfo').textContent=message||(!canConnect?'请使用本机服务或 HTTPS 地址。':!ok?'连接账户后，在这里设置所有设备共用的语音。':speech.configured?'已绑定 · '+speech.region+' · '+speech.voice+' · 每天最多 '+speech.limit+' 字符':'尚未配置语音')
+ $('voiceInfo').textContent=message||(!canConnect?'请使用本机服务或 HTTPS 地址。':!ok?(guestClips.size?'访客使用内置发音，进度仅保存在本机。登录后可配置自己的语音。':'内置发音尚未就绪，请联网刷新。'):speech.configured?'已绑定 · '+speech.region+' · '+speech.voice+' · 每天最多 '+speech.limit+' 字符':'尚未配置语音')
  $('voiceForm').innerHTML=ok?'<details '+(!speech.configured?'open':'')+'><summary>'+(speech.configured?'更换配置':'配置 Azure Speech')+'</summary>'+
  '<label>区域<input maxlength="40" id="region" placeholder="如 eastasia" autocapitalize="off" spellcheck="false"></label>'+
  '<label>API Key<input type="password" id="azureKey" placeholder="仅用于服务端合成" autocomplete="off" maxlength="256"></label>'+
@@ -75,8 +75,31 @@ async function changeVoice(remove){
  }
  }catch(e){if($('voiceInfo')){$('voiceInfo').textContent=e.message;$('voiceForm').inert=false}}
 }
+// Only the public built-in bank is packaged. Never fetch private audio as a guest.
+const guestClips=new Map()
+let guestRequest=null
+function loadGuestAudio(){
+ if(guestRequest)return guestRequest
+ guestRequest=(async()=>{
+ try{
+ const r=await fetch('guest-voice.json',{credentials:'omit',signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error('voice pack')
+ const pack=await r.json()
+ for(const item of records.values()){
+ const clip=pack[item.id]
+ if(item.id.startsWith('private-')||!clip||clip[0]!==(item.cue||item.cy))continue
+ guestClips.set(item.id,'data:audio/mpeg;base64,'+clip[1])
+ }
+ }catch{guestRequest=null}
+ if(!sessionKey()&&$('voiceInfo'))showConfig()
+ })()
+ return guestRequest
+}
+const guestClip=item=>guestClips.has(item.id)&&!sessionKey()&&guestClips.get(item.id)
+const canHear=item=>!!guestClip(item)||(navigator.onLine===false?clips.has(item.id):speech.configured||available.has(item.id))
 function loadAudio(){
- if(!canConnect||!sessionKey())return Promise.resolve()
+ if(!sessionKey())return loading=loadGuestAudio()
+ if(!canConnect)return Promise.resolve()
  const epoch=++configEpoch
  loading=(async()=>{
  try{
@@ -112,8 +135,9 @@ async function pronounce(item,host,force=false,required=false,output=speaker,onE
  host.replaceChildren(request)
  return true
  }
- if(!speech.configured&&!available.has(item.id)){
- host.textContent='语音未连接 · 可在设置中配置 Azure'
+ const packaged=guestClip(item)
+ if(!packaged&&!speech.configured&&!available.has(item.id)){
+ host.textContent=!sessionKey()?'内置发音未加载，请联网刷新。':'语音未连接 · 可在设置中配置 Azure'
  return false
  }
  const button=document.createElement('button')
@@ -122,7 +146,7 @@ async function pronounce(item,host,force=false,required=false,output=speaker,onE
  if(letter)button.className='letterReplay'
  host.replaceChildren(button,text)
  button.textContent='载入发音…';button.disabled=true
- let url=clips.get(item.id)
+ let url=packaged||clips.get(item.id)
  try{
  if(!url){
  const r=await apiRequest('/audio/'+encodeURIComponent(item.id),{headers:auth(),signal:AbortSignal.timeout(15000)})

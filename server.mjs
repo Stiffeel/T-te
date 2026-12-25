@@ -9,8 +9,8 @@ import {runInNewContext} from 'node:vm'
 import {pathToFileURL} from 'node:url'
 const read=name=>readFileSync(new URL(name,import.meta.url))
 const records=runInNewContext(read('bank.js')+';records')
-const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json'}
-const files=new Set('index.html vocab.js library.js bank.js engine.js scheduler.js app.js review.js account.js playback.js storage.js phonetic.js general.js ink.js style.css icon.svg app.webmanifest sw.js'.split(' '))
+const types={json:'application/json',html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json'}
+const files=new Set('index.html vocab.js library.js bank.js engine.js scheduler.js app.js review.js account.js playback.js storage.js phonetic.js general.js ink.js style.css icon.svg guest-voice.json app.webmanifest sw.js'.split(' '))
 export function service(path,tokens,synthesize){
  const db=new DatabaseSync(path)
  db.exec(read('schema.sql').toString())

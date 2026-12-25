@@ -72,7 +72,7 @@ async function loginAccount(){
 function endSession(){
  put('session',null);sessionStorage.removeItem('token')
  forgetLibrary()
- configEpoch++;speech={configured:false};clearClips()
+ configEpoch++;speech={configured:false};clearClips();loadAudio()
  statusText='请重新登录'
  showAccount();showConfig();$('voiceTest')?.remove()
 }
