@@ -1,2 +1,2 @@
-// Experimental grouped layout. Not verified against GB/T 31918-2015.
+// General layout confirmed by the user.
 const general=['اەوۇۆىيۋ','بپتجچحخد','رزسشعفقك','گڭلمنھٴ']

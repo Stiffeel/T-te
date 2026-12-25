@@ -61,8 +61,11 @@ try{
  assert.equal(body.store,false)
  assert.equal(body.text.format.strict,true)
  assert.equal(body.model,'model-test')
- assert.equal(JSON.parse(body.input)[0].raw.toLowerCase(),'атамнан')
- const text=JSON.stringify({rows:[{index:0,...row,note:''}]})
+ const input=JSON.parse(body.input)
+ assert.equal(input.length,1)
+ const raw=input[0].raw
+ assert(['атамнан','аталар','балам'].includes(raw.toLowerCase()))
+ const text=JSON.stringify({rows:[{index:0,...row,cy:raw.toLowerCase(),note:''}]})
  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text}]}]})
  }
  assert.equal((await call(session,'ai')).model,'gpt-6.2-sol')
@@ -93,7 +96,10 @@ try{
  assert.equal(run('words.length'),66)
  run('wordPreview(true)')
  $('sourceWords').value='атамнан атаға атаға'
- run('prepareImport()')
+ await $('sourceWords').oninput({inputType:'insertFromPaste'})
+ assert.match($('proofStatus').textContent,/尚未配置 OpenAI/)
+ assert.equal(run('draft.original'),'атамнан атаға атаға')
+ run('showDraft()')
  assert.equal(document.querySelectorAll('.draftRow').length,2)
  const zh=$('draftRows').children[1].querySelector('[data-key="zh"]')
  zh.value='给爷爷'
@@ -112,20 +118,51 @@ try{
  await run('restoreLibrary()')
  assert.equal(run('words.length'),67)
  globalThis.fetch=providerFixture
- await run('aiSettings()')
+ run('wordPreview(true)')
+ $('sourceWords').value='Аталар'
+ await run('prepareImport()')
+ assert.match($('proofStatus').textContent,/尚未配置/)
+ await run('aiSettings(true)')
  $('aiKey').value=key
  $('aiModel').value='model-test'
- await run('saveAI(false)')
- assert($('aiNotice').textContent.includes('已验证'))
- assert.equal($('aiKey').value,'')
- await run('openLibrary()')
- run('wordPreview(true)')
- $('sourceWords').value='Атамнан'
- run('prepareImport();draft.rows[0].known=false')
- await run('proofread()')
+ ctx.confirm=()=>assert.fail('automatic import must not prompt for AI')
+ await run('saveAI(false,true)')
  assert.equal(run('draft.rows[0].checked'),true)
- assert.equal(run('draft.rows[0].raw'),'Атамнан')
- assert($('proofStatus').textContent.includes('已校对 1 词'))
+ assert.equal(run('draft.rows[0].raw'),'Аталар')
+ assert.match($('proofStatus').textContent,/已自动校对 1/)
+ run('wordPreview(true)')
+ $('sourceWords').value='ата Балам балам'
+ await $('sourceWords').oninput({inputType:'insertFromPaste'})
+ assert.equal(run('draft.rows.length'),2)
+ assert.equal(run('draft.rows[0].known'),true)
+ assert.equal(run('draft.rows[1].checked'),true)
+ assert.equal(run('draft.rows[1].cy'),'Балам')
+ assert.equal(document.querySelectorAll('.draftRow').length,2)
+ assert.equal((await call(second,'library')).members.length,3)
+ assert(!document.querySelector('[onclick="proofread()"]'))
+ console.log('PASS automatic paste, missing key recovery, deduplication and no writes until confirmation')
+ const batches=[]
+ ctx.provider=async(_path,_method,payload)=>{
+ if(!payload)return {configured:true,model:'model-test'}
+ batches.push(payload.items.length)
+ if(batches.length===2)throw Error('interrupted')
+ return {rows:payload.items.map(cy=>({...row,cy,note:''}))}
+ }
+ run('libraryAPI=provider;wordPreview(true)')
+ $('sourceWords').value=Array.from({length:21},(_,i)=>'адам'+String.fromCharCode(1072+i)).join(' ')
+ $('sourceWords').onpaste()
+ await $('sourceWords').oninput({})
+ assert.match($('proofStatus').textContent,/interrupted/)
+ assert.equal(run('draft.rows.filter(r=>r.checked).length'),20)
+ await run('proofread()')
+ assert.deepEqual(batches,[20,1,1])
+ assert.equal(document.querySelectorAll('.draftRow').length,21)
+ run('wordPreview(false)')
+ $('sourceWords').value='балаға'
+ await $('sourceWords').oninput({inputType:'insertFromPaste'})
+ assert.equal($('wordOutput').value,'балаға')
+ assert.equal(batches.length,3)
+ console.log('PASS partial retry sends only unfinished items, local preview stays offline')
  globalThis.fetch=net
  run('endSession()')
  assert.equal(run('words.length'),65)

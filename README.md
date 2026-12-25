@@ -1,3 +1,3 @@
-﻿# Töte 1.4
+﻿# Töte 1.5
 
 哈萨克托特文练习。双击 Start-Tote.cmd 启动，详见 [使用说明](GUIDE.md)。

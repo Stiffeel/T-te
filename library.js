@@ -143,12 +143,12 @@ async function manageList(kind,op,word){
  }catch(e){status.textContent=e.message}finally{root.inert=false}
 }
 async function aiSettings(fromDraft=false){
- page(header('OpenAI 设置',fromDraft?'showDraft()':'openLibrary()')+'<section class="aiBox"><p>密钥在账户后端加密保存。校对时仅发送本次选中的原词，按 OpenAI API 用量计费。</p>'+
+ page(header('OpenAI 设置',fromDraft?'returnToImport()':'openLibrary()')+'<section class="aiBox"><p>密钥在账户后端加密保存。校对时仅发送去重后的新词，按 OpenAI API 用量计费。</p>'+
  '<label>API Key<input id="aiKey" type="password" autocomplete="off" placeholder="首次配置请填写"></label>'+
  '<label>模型 ID<input id="aiModel" value="'+vocab.model+'" autocapitalize="off" spellcheck="false"></label>'+
  '<label>项目模型<select id="aiChoices"><option value="">加载后可选</option></select></label>'+
  '<small>可手填其他支持 Responses 和结构化输出的模型。列表中部分模型可能不支持校对。</small>'+
- '<div class="tools">'+btn('验证并保存','saveAI(false)','primary')+btn('移除密钥','saveAI(true)','flat')+'</div><small role="status" id="aiNotice">读取设置中…</small></section>','libraryPage')
+ '<div class="tools">'+btn(fromDraft?'保存并继续校对':'验证并保存','saveAI(false,'+fromDraft+')','primary')+btn('移除密钥','saveAI(true)','flat')+'</div><small role="status" id="aiNotice">读取设置中…</small></section>','libraryPage')
  const notice=$('aiNotice')
  try{
  const info=await libraryAPI('ai')
@@ -166,7 +166,7 @@ function modelOptions(models){
  choices.innerHTML='<option value="">选择模型…</option>'+models.map(id=>'<option>'+escapeHTML(id)+'</option>').join('')
  choices.onchange=()=>{if(choices.value)$('aiModel').value=choices.value}
 }
-async function saveAI(remove){
+async function saveAI(remove,resumeImport=false){
  if(remove&&!confirm('移除本账户所有设备共用的 OpenAI 密钥？'))return
  const notice=$('aiNotice'),key=$('aiKey').value.trim(),model=$('aiModel').value.trim()
  $('aiKey').value='';notice.textContent='正在处理…';root.inert=true
@@ -174,6 +174,7 @@ async function saveAI(remove){
  const result=await libraryAPI('ai',remove?'DELETE':'PUT',remove?undefined:{key,model})
  if(!notice.isConnected)return
  $('aiModel').value=result.model
+ if(resumeImport&&!remove&&draft){root.inert=false;return proofread()}
  modelOptions(result.models||[])
  notice.textContent=remove?'密钥已移除。':result.models.includes(model)?'密钥已验证，模型设置已保存。':'密钥已验证，所填模型未出现在项目列表中，请核对。'
  }catch(e){notice.textContent=e.message}finally{root.inert=false}
@@ -203,16 +204,17 @@ function prepareImport(){
  const index=new Map()
  for(const w of records.values())if(w.type==='word')for(const v of [w.cy,w.ar,w.la])if(v)index.set(v.toLowerCase(),w)
  draft={chapter:selectedChapter,rev:library.rev,total,rows:items.map(raw=>({...suggestForms(raw,index),include:true})),original:$('sourceWords').value}
- showDraft()
+ return proofread()
 }
 const fieldTitles={cy:'西里尔文',ar:'托特文',la:'拉丁转写',zh:'中文释义'}
-function showDraft(){
+function showDraft(message=''){
  const chapter=library.chapters.find(c=>c.id===draft.chapter)
  page(header('核对词表','leaveDraft()')+
  '<small>章节「'+escapeHTML(chapter?.title||'')+'」 · 同一西里尔拼写复用已有词条，不覆盖原释义。取消勾选可跳过。</small>'+
- '<div class="tools">'+btn('AI 校对新词','proofread()')+btn('模型设置','aiSettings(true)')+btn('仅选未完成','selectDraft(true)')+btn('全选','selectDraft(false)')+'</div>'+
- '<small role="status" id="proofStatus">规则转写仅供参考。AI 校对按所选模型计费，请核对原词形及软音符号。</small>'+
+ '<div class="tools">'+btn('仅选未完成','selectDraft(true)')+btn('全选','selectDraft(false)')+'</div>'+
+ '<small role="status" id="proofStatus"></small>'+
  '<div id="draftRows"></div><footer><small id="draftCount"></small>'+btn('确认加入本章','submitDraft()','primary')+'</footer>','libraryPage draftPage')
+ $('proofStatus').textContent=message
  const container=$('draftRows')
  container.innerHTML=draft.rows.map((r,i)=>'<section class="draftRow"><label><bdi>'+escapeHTML(r.raw)+'</bdi><input type="checkbox" '+(r.include?'checked':'')+'></label>'+
  Object.entries(fieldTitles).map(([k,l])=>'<label>'+l+'<input autocomplete="off" autocapitalize="off" spellcheck="false" dir="'+(k==='ar'?'rtl':'ltr')+'" data-key="'+k+'" value="'+escapeHTML(r[k])+'"></label>').join('')+'<small></small></section>').join('')
@@ -220,13 +222,13 @@ function showDraft(){
  const el=container.children[i]
  el.querySelector('input').onchange=e=>{r.include=e.target.checked;countDraft()}
  for(const input of el.querySelectorAll('[data-key]'))input.oninput=()=>{
- r[input.dataset.key]=input.value;r.edited=true;countDraft()
+ r[input.dataset.key]=input.value;draft.edited=true;countDraft()
  }
  })
  countDraft()
 }
 function leaveDraft(){
- if(!confirm('返回分词页将放弃此次修改，保留粘贴的原文。继续吗？'))return
+ if(draft.edited&&!confirm('返回分词页将放弃此次修改，保留粘贴的原文。继续吗？'))return
  const text=draft.original
  draft=null;wordPreview(true);$('sourceWords').value=text;$('sourceWords').oninput()
 }
@@ -261,31 +263,42 @@ function countDraft(){
  $('draftCount').textContent='原文 '+draft.total+' 次 · 去重 '+draft.rows.length+' 词 · 新增 '+(target.size-existing)+' · 复用 '+existing+' · 重复 '+duplicates+' · 待修正 '+invalid
  return {rows:[...target.values()],invalid}
 }
+function returnToImport(){
+ if(!draft)return openLibrary()
+ showImportIssue(draft.issue||'校对尚未完成。')
+}
+function showImportIssue(message,missingKey=false){
+ draft.issue=message
+ page(header('导入词汇','leaveDraft()')+'<section class="proofPanel"><h2>自动校对未完成</h2>'+
+ '<p id="proofStatus" role="alert"></p><div class="tools">'+
+ btn('配置 OpenAI','aiSettings(true)','primary')+(missingKey?'':btn('重试','proofread()'))+
+ btn('手动编辑','showDraft()','flat')+'</div></section>','libraryPage')
+ $('proofStatus').textContent=message
+}
 async function proofread(){
- const work=draft,notice=$('proofStatus')
- const todo=work.rows.filter(r=>r.include&&!r.known&&!r.checked)
- if(!todo.length){notice.textContent='没有待校对的新词。';return}
- if(proofread.pending)return
- if(todo.some(r=>r.edited)&&!confirm('校对会更新所选新词的手动修改，是否继续？'))return
- let done=0,stopped=false
- proofread.pending=true
- const controls=[...root.children].filter(el=>el!==notice)
- for(const el of controls)el.inert=true
- const cancel=document.createElement('button')
- cancel.textContent='本批结束后停止'
+ const work=draft
+ const todo=work.rows.filter(r=>!r.known&&!r.checked)
+ if(!todo.length)return showDraft('全部为已有词条，已直接复用。')
+ if(work.pending)return
+ work.pending=true
+ let stopped=false
+ page(header('导入词汇','leaveDraft()')+'<section class="proofPanel"><h2>正在自动校对</h2>'+
+ '<progress id="proofProgress" value="0" max="'+todo.length+'"></progress>'+
+ '<p id="proofStatus" role="status">正在读取账户配置…</p><div class="tools"><button id="stopProof" hidden>本批结束后停止</button></div></section>','libraryPage')
+ const notice=$('proofStatus'),cancel=$('stopProof')
+ const active=()=>notice.isConnected&&draft===work
  cancel.onclick=()=>{stopped=true;cancel.disabled=true;cancel.textContent='正在停止…'}
  try{
  const info=await libraryAPI('ai')
- if(!notice.isConnected)return
- if(!info.configured){notice.textContent='请先点「模型设置」保存密钥，返回后仍会保留草稿。也可直接手动填写。';return}
- if(!confirm('将 '+todo.length+' 个去重后的新词发送给 '+info.model+' 校对。会产生 API 费用，继续吗？'))return
- notice.after(cancel)
+ if(!active())return
+ if(!info.configured)return showImportIssue('尚未配置 OpenAI。保存密钥后会自动继续校对，原文已保留。',true)
+ cancel.hidden=todo.length<=20
  for(let i=0;i<todo.length&&!stopped;i+=20){
- if(!notice.isConnected||draft!==work)return
+ if(!active())return
  const batch=todo.slice(i,i+20)
  notice.textContent='正在校对 '+(i+1)+'–'+(i+batch.length)+' / '+todo.length
  const result=await libraryAPI('proofread','POST',{items:batch.map(r=>r.raw)})
- if(!notice.isConnected||draft!==work)return
+ if(!active())return
  batch.forEach((r,j)=>{
  const output=result.rows[j]
  const original=vocab.valid.cy.test(r.raw)?'cy':/\p{Script=Arabic}/u.test(r.raw)?'ar':'la'
@@ -295,20 +308,16 @@ async function proofread(){
  if(output[k]&&output[k].toLowerCase()!==r[k].toLowerCase())notes.push('模型建议 '+output[k]+'，已保留原写法')
  }else if(output[k])r[k]=output[k]
  }
- r.note=notes.filter(Boolean).join(' · ');r.checked=true;done++
+ r.note=notes.filter(Boolean).join(' · ');r.checked=true
  })
+ $('proofProgress').value=i+batch.length
  }
- notice.textContent=(stopped?'已停止。':'')+'已校对 '+done+' 词，请检查后确认。'
- }catch(e){notice.textContent='已校对 '+done+' 词。'+e.message}
- finally{
- proofread.pending=false
- cancel.remove()
- for(const el of controls)el.inert=false
- if(done&&notice.isConnected&&draft===work){
- const message=notice.textContent
- showDraft();$('proofStatus').textContent=message
- }
- }
+ const done=work.rows.filter(r=>r.checked).length
+ if(work.rows.some(r=>!r.checked&&!r.known))return showImportIssue('已停止。已完成 '+done+' 词，重试时只处理剩余新词。')
+ showDraft('已自动校对 '+done+' 个新词。请检查后确认。')
+ }catch(e){
+ if(active())showImportIssue(e.message+' 已保留本次导入内容。')
+ }finally{work.pending=false}
 }
 async function submitDraft(){
  const {rows,invalid}=countDraft(),notice=$('proofStatus')

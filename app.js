@@ -52,21 +52,26 @@ if(previous){
 }
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
- page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3>'+btn('首页、题型与答对音效','trainingSettings()')+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用试排 · 待核验'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('我的词表','openLibrary()')+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.4 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+'</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3><div class="settingLinks">'+btn(icon('book')+'我的词表','openLibrary()')+btn('首页、题型与答对音效','trainingSettings()')+'</div>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用布局'],[2,'系统输入法']],prefs.layout)+
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.5</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
 function wordPreview(importing=false){
  page(header(importing?'导入词汇':'词表分词预览','openLibrary()')+
- '<small>按空白和标点在本机分词，保留第一次出现的写法和完整词形。'+(importing?'每次最多 250 个不同的词，确认后入库。':'仅预览，不上传、不入库。')+'</small>'+
+ '<small>按空白和标点在本机分词，保留第一次出现的写法和完整词形。'+(importing?'粘贴后自动发送新词给 OpenAI 校对，按用量计费。每次最多 250 词，最后确认入库。':'仅预览，不上传、不入库。')+'</small>'+
  '<div class="wordColumns"><label>粘贴托特文、西里尔文或拉丁文<textarea id="sourceWords" maxlength="200000" dir="auto" spellcheck="false" autocorrect="off" autocomplete="off"></textarea></label>'+
  '<label><span id="wordTotal" aria-live="polite">去重结果</span><textarea readonly dir="auto" id="wordOutput"></textarea></label></div>'+
- '<div class="tools">'+btn('清空','clearWords()')+(importing?btn('核对并导入','prepareImport()','primary'):btn('全选结果',"$('wordOutput').focus();$('wordOutput').select()",'primary'))+'</div>','wordPreview')
- $('sourceWords').oninput=()=>{
- const {items,total}=splitVocabulary($('sourceWords').value)
+ '<div class="tools">'+btn('清空','clearWords()')+(importing?btn('继续','prepareImport()','primary'):btn('全选结果',"$('wordOutput').focus();$('wordOutput').select()",'primary'))+'</div>','wordPreview')
+ const source=$('sourceWords')
+ // Some mobile keyboards omit inputType on the input event after a paste.
+ let pasting=false
+ source.onpaste=()=>{pasting=true;setTimeout(()=>{pasting=false},0)}
+ source.oninput=event=>{
+ const {items,total}=splitVocabulary(source.value)
  $('wordTotal').textContent='共 '+total+' 次 · 去重后 '+items.length+' 词'
  $('wordOutput').value=items.join('\n')
+ if(importing&&items.length&&(pasting||event?.inputType==='insertFromPaste'))return prepareImport()
  }
 }
 function clearWords(){
@@ -74,15 +79,15 @@ function clearWords(){
  $('sourceWords').oninput()
 }
 function playExample(i){silence();pronounce(words[i],$('sound'),true)}
-function alphabet(i=0){
+function alphabet(i=0,play=false){
  const l=letters[i]
  const examples=words.filter(w=>w.ar.includes(l.ar)).slice(0,2)
- page(header('字母表')+'<div class="letterPane"><section class="letterDetail center"><div class="letterFocus">'+ar(l.ar)+aux(l)+'<div class="sound" id="sound"></div></div>'+
- '<div class="letterForms" dir="rtl">'+forms(l.ar).map(ar).join('')+'</div>'+
+ page(header('字母表')+'<div class="letterPane"><section class="letterDetail center"><div class="letterFocus">'+btn(ar(l.ar),'alphabet('+i+',true)','letterPlay')+aux(l)+'<div class="sound" id="sound"></div></div>'+
+ '<div class="letterForms" dir="rtl">'+forms(l.ar).map(form=>btn(ar(form),'alphabet('+i+',true)','letterPlay')).join('')+'</div>'+
  '<div class="examples" dir="rtl">'+examples.map(w=>btn(ar(w.ar),'playExample('+words.indexOf(w)+')','flat')).join('')+'</div></section>'+
- '<section class="alphabet">'+letters.map((l,j)=>btn(ar(l.ar),'alphabet('+j+')',j===i?'good':'')).join('')+'</section></div>'+
+ '<section class="alphabet">'+letters.map((l,j)=>btn(ar(l.ar),'alphabet('+j+',true)',j===i?'good':'')).join('')+'</section></div>'+
  '<small class="markNote">'+ar(mark)+'　词级软音标记，单独核对。</small>'+nav(2),'alphabetPage')
- pronounce(l,$('sound'))
+ if(play)pronounce(l,$('sound'),true)
 }
 const auditory=mode=>['listen','dictate','hearLetter'].includes(mode)
 const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项'}

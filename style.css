@@ -94,7 +94,7 @@ main>nav button{padding-block:5px}
 .letterPane section{margin:0}
 .letterDetail{display:grid;grid-template-columns:1fr 1fr;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px}
 .letterFocus{grid-row:span 2}
-.letterFocus>.ar{font-size:clamp(44px,7dvh,68px);line-height:1.4;color:var(--green)}
+.letterFocus .letterPlay>.ar{font-size:clamp(44px,7dvh,68px);line-height:1.4;color:var(--green)}
 .letterFocus .sound{margin:0;gap:2px}
 .letterFocus .sound button{min-height:44px;padding:6px 12px}
 .letterFocus small{font-size:.78rem}
@@ -209,7 +209,7 @@ main>nav button{padding-block:5px}
  .dashboard .tiles svg{margin:0}
  .dashboard .tiles h3{font-size:clamp(.85rem,3.8vw,.95rem)}
  .dashboard .tiles button{min-height:48px}
- .letterFocus>.ar{font-size:38px}
+ .letterFocus .letterPlay>.ar{font-size:38px}
  .metrics{gap:6px}
  .metric h3{font-size:1rem}
  .keys{margin:4px 0}
@@ -245,7 +245,7 @@ main>nav button{padding-block:5px}
  .dashboard nav{grid-area:6/1/7/-1}
  .letterPane{grid-template-columns:32% 1fr;grid-template-rows:1fr;gap:22px;min-height:316px}
  .letterDetail{display:flex;flex-direction:column;justify-content:center;gap:18px}
- .letterFocus>.ar{font-size:clamp(56px,10dvh,86px)}
+ .letterFocus .letterPlay>.ar{font-size:clamp(56px,10dvh,86px)}
  .letterForms{width:100%}
  .letterForms .ar{font-size:2.4rem}
  .examples .ar{font-size:1.75rem}
@@ -421,3 +421,14 @@ main>nav button{padding-block:5px}
  #coverage:has(>div:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
  #coverage:has(>div:nth-child(3))>div:last-child{grid-column:auto}
 }
+.letterPlay{padding:0 3px;border:0;background:transparent}
+.letterFocus .letterPlay{min-width:44px}
+.letterForms .letterPlay{flex:1}
+.settingLinks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.settingLinks button{display:flex;align-items:center;justify-content:center;gap:7px;flex:auto;padding:8px 10px}
+.settingLinks button:first-child{color:var(--green);font-weight:550}
+.settingLinks svg{margin:0;width:18px}
+.proofPanel{width:min(100%,520px);margin:auto;text-align:center;padding:20px 0}
+.proofPanel progress{margin:20px 0;width:100%}
+.proofPanel .tools{flex-wrap:wrap}
+.proofPanel .tools button{flex:1 0 125px}
