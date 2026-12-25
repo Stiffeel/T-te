@@ -20,7 +20,7 @@ try{
  await page.waitForSelector('.dashboard')
  page.on('dialog',d=>d.accept())
  const views=['home','alphabet','stats']
- if(width>700)views.push('settings','special','letter','copy','toCy','ink','blind','read','mix','summary')
+ if(width>700)views.push('settings','special','letter','copy','toCy','fromZh','toZh','ink','blind','read','mix','summary')
  for(const view of views){
  await page.evaluate(async key=>{
  if(key==='stats')window.appendEvents(words.slice(0,4).map((w,i)=>({item:w.id,time:Date.now()+i,skill:'handwriting',ok:false})))

@@ -23,7 +23,8 @@ function shuffle(a){
  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-const skill=m=>({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
+const isMeaning=m=>m==='fromZh'||m==='toZh'
+const skill=m=>isMeaning(m)?m:({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
 const cards=new Map(),encountered=new Set(),seen=new Set(),recent=[],errors=new Map()
 const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
@@ -75,8 +76,8 @@ function choiceSet(x,mode,position=-1){
  const pool=letter?letters:words
  if(mode==='hearLetter'&&position<0)position=shuffle(forms(x.ar).map((_,i)=>i))[0]
  const legal=mode==='hearLetter'?pool.filter(y=>forms(y.ar)[position]):pool
- const options=choices(x,legal,mode!=='toCy'&&!letter)
- const labels=options.map(y=>mode==='toCy'?y.cy:mode==='hearLetter'?forms(y.ar)[position]:y.ar)
+ const options=isMeaning(mode)?meaningChoices(x,mode):choices(x,legal,mode!=='toCy'&&!letter)
+ const labels=options.map(y=>mode==='toZh'?y.zh:mode==='toCy'?y.cy:mode==='hearLetter'?forms(y.ar)[position]:y.ar)
  if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>parse(v).join(''))).size!==4)throw Error('无法生成唯一选项')
  return {options,labels}
 }
@@ -92,13 +93,47 @@ function deletionKeys(text){
  }
  return keys
 }
+// Match equivalent spellings and common separators in imported Chinese glosses.
+const glosses=new Map()
+function indexGloss(w){
+ const parts=(w.zh||'').normalize('NFKC').toLowerCase().split(/[,、;|/]+/u).map(t=>t.replace(/[\s\p{P}]/gu,'')).filter(Boolean)
+ glosses.set(w,parts)
+}
+function meaningChoices(x,mode){
+ const used=new Set(glosses.get(x)),written=new Set([x.ar])
+ // Other entries for the same spelling or gloss must not be alternate correct answers.
+ for(const w of words){
+ if(w.ar===x.ar)for(const part of glosses.get(w))used.add(part)
+ if(glosses.get(w).some(part=>glosses.get(x).includes(part)))written.add(w.ar)
+ }
+ const nearby=mode==='fromZh'?closeWords(x):[]
+ const picked=[x]
+ function take(candidates){
+ for(const {y} of candidates){
+ const parts=glosses.get(y)
+ if(written.has(y.ar)||!parts.length||parts.some(part=>used.has(part)))continue
+ picked.push(y);written.add(y.ar)
+ for(const part of parts)used.add(part)
+ if(picked.length===4)break
+ }
+ }
+ if(nearby.length)take(shuffle(nearby).sort((a,b)=>a.distance-b.distance))
+ if(picked.length<4){
+ const rest=shuffle(words).filter(y=>!written.has(y.ar)).map(y=>({y,score:mode==='toZh'?
+ (x.theme&&y.theme===x.theme?0:1):nearDistance(x.ar,y.ar,Math.max(x.ar.length,y.ar.length))*100+Math.abs(x.ar.length-y.ar.length)}))
+ take(rest.sort((a,b)=>a.score-b.score))
+ }
+ return shuffle(picked)
+}
 function resetChoices(){
+ glosses.clear()
  neighbors.clear();nearIndex.clear()
  function add(key,w){
  if(!nearIndex.has(key))nearIndex.set(key,[])
  nearIndex.get(key).push(w)
  }
  for(const w of words){
+ indexGloss(w)
  const text=w.ar
  if(text.length<=13)for(const key of deletionKeys(text))add(key,w)
  if(text.length>=10)for(let i=0;i+4<=text.length;i++)add('#'+text.slice(i,i+4),w)
@@ -112,17 +147,17 @@ function candidatesNear(text){
 }
 if(typeof words!=='undefined')resetChoices()
 // Banded edit distance. For four-way choices we only need exact values up to two.
-function nearDistance(a,b){
- if(Math.abs(a.length-b.length)>2)return 3
+function nearDistance(a,b,limit=2){
+ if(Math.abs(a.length-b.length)>limit)return limit+1
  let prev=Array.from({length:b.length+1},(_,i)=>i)
  for(let i=1;i<=a.length;i++){
  const row=[i]
- let best=3
- for(let j=Math.max(1,i-2);j<=Math.min(b.length,i+2);j++){
- row[j]=Math.min((row[j-1]??3)+1,(prev[j]??3)+1,prev[j-1]+Number(a[i-1]!==b[j-1]))
+ let best=limit+1
+ for(let j=Math.max(1,i-limit);j<=Math.min(b.length,i+limit);j++){
+ row[j]=Math.min((row[j-1]??(limit+1))+1,(prev[j]??(limit+1))+1,prev[j-1]+Number(a[i-1]!==b[j-1]))
  best=Math.min(best,row[j])
  }
- if(best>2)return 3
+ if(best>limit)return limit+1
  prev=row
  }
  return prev[b.length]

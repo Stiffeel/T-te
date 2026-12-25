@@ -55,6 +55,7 @@ function openHistory(round,total,first=0){
  const prompt=document.createElement('div')
  prompt.className='prompt'
  if(mode==='join')prompt.innerHTML='<div class="slots" dir="rtl">'+parse(item.ar).map(ar).join('')+'</div>'
+ else if(mode==='fromZh')prompt.textContent=item.zh
  else if(mode==='fromCy')prompt.textContent=item.cy
  else if(!auditory(mode))prompt.innerHTML=ar(mode==='letter'?forms(item.ar)[choice.form]:item.ar)
  if(prompt.childNodes.length)content.append(prompt)
@@ -64,7 +65,7 @@ function openHistory(round,total,first=0){
  const el=document.createElement('div'),target=records.get(opt.id)
  const correct=opt.id===entry.item,picked=opt.id===(ok?entry.item:entry.wrong)
  el.className='pastOption '+(correct?'good':picked?'bad':'')
- el.innerHTML=(mode==='toCy'?'<bdi>'+target.cy+'</bdi>':ar(mode==='hearLetter'?forms(target.ar)[opt.form]:target.ar))+
+ el.innerHTML=(mode==='toZh'||mode==='toCy'?'<bdi>'+escapeHTML(mode==='toZh'?target.zh:target.cy)+'</bdi>':ar(mode==='hearLetter'?forms(target.ar)[opt.form]:target.ar))+
  '<small>'+(picked?'你的选择 ':'')+(correct?'✓ 正确答案':picked?'×':'')+'</small>'
  grid.append(el)
  }

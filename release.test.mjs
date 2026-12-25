@@ -21,6 +21,13 @@ assert.equal(preserveMarks('بۇل ۇي جاڭا.','Бұл үй жаңа.'),'ب�
 assert(words.every(x=>x.type==='word'&&!x.ar.includes(' ')))
 assert.equal(words.filter(hasChoices).length>=50,true)
 for(const x of words){
+ for(const mode of ['fromZh','toZh']){
+ const {options,labels}=choiceSet(x,mode)
+ assert.equal(labels[options.indexOf(x)],mode==='toZh'?x.zh:x.ar)
+ assert.equal(new Set(labels).size,4)
+ assert.equal(new Set(options.map(w=>w.zh)).size,4)
+ if(mode==='fromZh'&&hasChoices(x))for(const y of options)assert(align(x.ar,y.ar).filter(([a,b])=>a!==b).length<=2)
+ }
  if(hasChoices(x))for(const mode of ['join','listen','fromCy']){
  const {options,labels}=choiceSet(x,mode)
  assert.equal(new Set(labels).size,4)
@@ -32,6 +39,20 @@ for(const x of words){
  assert.equal(new Set(labels).size,4)
 }
 console.log('PASS all legal letter positions, four distinct letters and Cyrillic choices')
+
+{
+ const {words,resetChoices,choiceSet}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({words,resetChoices,choiceSet})')
+ const x=words[0]
+ const duplicates=[{...x,ar:'اناب',zh:'妈妈、母亲'}, {...x,ar:'انات',zh:'母 亲。'}, {...x,zh:'妈妈'}]
+ words.push(...duplicates)
+ resetChoices()
+ for(const mode of ['fromZh','toZh'])for(let i=0;i<20;i++){
+ const {options,labels}=choiceSet(x,mode)
+ assert.equal(new Set(labels).size,4)
+ assert(options.every(w=>!duplicates.includes(w)))
+ }
+}
+console.log('PASS meaning choices exclude duplicate spellings and overlapping imported glosses')
 
 // Compare the indexed candidates with full edit-distance alignment, including long entries.
 {

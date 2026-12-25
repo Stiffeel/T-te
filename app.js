@@ -45,7 +45,7 @@ function adaptiveCard(saved){
 }
 function home(){
  stop();s=null
- const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
+ const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&(e.skill==='recognition'||isMeaning(e.skill))&&!e.repeat)
  page('<header><h1>Töte</h1>'+btn(icon('stats')+'查看进度','stats()','flat progressLink')+'</header><small>今日学习</small>'+
  statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?weakItems().length:'—','薄弱项目'],[pct(today),'识别准确率']])+
  adaptiveCard(saved)+'<div class="tiles">'+
@@ -65,7 +65,7 @@ else if(previous){
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3><div class="settingLinks">'+btn(icon('book')+'我的词表','openLibrary()')+btn('首页、题型与答对音效','trainingSettings()')+'</div>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用布局'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.8</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.9</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
@@ -102,15 +102,17 @@ function alphabet(i=0,play=false){
  if(play)pronounce(l,$('sound'),true)
 }
 const auditory=mode=>['listen','dictate','hearLetter'].includes(mode)
-const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项'}
+const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',fromZh:'汉语选托特文',toZh:'托特文选汉语',weak:'薄弱项'}
 const groups=[
  ['听音训练',['dictate','hearLetter','listen']],
  ['看词与字形',['copy','letter','join','flash']],
  ['文字转换',['toCy','fromCy','spell']],
+ ['释义辨析',['fromZh','toZh']],
  ['手写与阅读',['ink','blind','read']],
  ['综合训练',['mix','weak']]]
 const tile={
  letter:['letter','辨认连接形'],hearLetter:['listen','独立形和连接形'],copy:['keyboard','看连写词 · 无声'],dictate:['dictation','只听发音写单词'],
+ fromZh:['book','看释义选单词'],toZh:['book','看单词选释义'],
  toCy:['book','看词四选一'],ink:['pen','对照字形临摹'],fromCy:['book','看词四选一'],
  listen:['listen','只听发音选词'],spell:['keyboard','输入托特文'],blind:['pen','凭记忆手写'],join:['letter','辨认完整词形'],
  read:['read','朗读后自评'],flash:['keyboard','凭记忆输入'],weak:['review','重练易错项']
@@ -153,6 +155,7 @@ function special(){
  '<small>看词拼写答题前静音。听音拼写只播放单词，提交后显示拼写。</small></aside></div>'+nav(1),'catalogPage')
 }
 const meaning=item=>item.type==='letter'?'':'<div class="meaning">'+item.zh+'</div>'
+const weakTitle=k=>isMeaning(k)?names[k]:skillTitles[k]
 const skillTitles={recognition:'识别',recall:'独立再现',copy:'看词拼写',reading:'阅读自评',trace:'临摹自评',handwriting:'手写回忆'}
 function coverage(){
  const ids=new Set(coreWords.map(w=>w.id))
@@ -178,12 +181,13 @@ function weakItems(){
 function weakMode(item){
  if(item.type==='letter')return 'letter'
  const [key]=weakItems().find(w=>w.item===item).skills
+ if(isMeaning(key))return key
  return ({recall:'spell',reading:'read',handwriting:'blind'})[key]||(hasChoices(item)?'join':'toCy')
 }
 function weakPanel(){
  const list=weakItems()
  if(!list.length)return '<div class="weakPanel"><strong>薄弱项</strong><small>暂无需要加强的字母或单词</small></div>'
- const preview=list.slice(0,3).map(({item,skills})=>'<span>'+ar(item.ar)+'<small>'+skillTitles[skills[0]]+'</small></span>').join('')
+ const preview=list.slice(0,3).map(({item,skills})=>'<span>'+ar(item.ar)+'<small>'+weakTitle(skills[0])+'</small></span>').join('')
  return btn('<span class="row"><strong>薄弱项 · '+list.length+'</strong><span>查看全部 ›</span></span><span class="weakPreview">'+preview+'</span>','showWeakItems()','weakPanel')
 }
 function showWeakItems(){
@@ -191,14 +195,14 @@ function showWeakItems(){
  dialog.className='weakDetails'
  dialog.setAttribute('aria-label','全部薄弱项')
  dialog.innerHTML='<div class="row"><h2>薄弱项</h2>'+btn('关闭','this.closest(\'dialog\').close()','flat')+'</div><small>按复习时间排列，包含答错或标记为困难的项目。</small><div class="weakList">'+weakItems().map(({item,skills})=>
- '<div><div class="row">'+ar(item.ar)+'<strong>'+skills.map(k=>skillTitles[k]).join(' · ')+'</strong></div><small>'+escapeHTML(item.cy)+(item.zh?' · '+escapeHTML(item.zh):'')+'</small></div>').join('')+'</div>'
+ '<div><div class="row">'+ar(item.ar)+'<strong>'+skills.map(weakTitle).join(' · ')+'</strong></div><small>'+escapeHTML(item.cy)+(item.zh?' · '+escapeHTML(item.zh):'')+'</small></div>').join('')+'</div>'
  dialog.onclose=()=>dialog.remove()
  root.appendChild(dialog)
  dialog.showModal()
 }
 function progressContent(){
  const results=Object.entries(skillTitles).map(([k,title])=>{
- const a=recent.filter(e=>e.skill===k&&!e.repeat),ms=median(a.filter(e=>e.ok).map(e=>e.ms))
+ const a=recent.filter(e=>(e.skill===k||k==='recognition'&&isMeaning(e.skill))&&!e.repeat),ms=median(a.filter(e=>e.ok).map(e=>e.ms))
  return '<div class="metric"><div><h3>'+title+'</h3><small>'+(a.length?a.length+' 题 · '+(ms?'中位 '+(ms/1000).toFixed(1)+' 秒':'暂无正确记录'):'数据不足')+'</small></div><strong>'+pct(a)+'</strong></div>'
  }).join('')
  return '<div id="coverage">'+coverage()+'</div>'+weakPanel()+'<small>最近 '+recent.length+' 次作答 · '+statusText+'</small><div class="metrics">'+results+'</div>'+
@@ -213,7 +217,7 @@ function refreshProgress(){
  if(dialog){dialog.onclose=()=>{dialog.remove();refreshProgress()};return}
  stats()
 }
-const silent=m=>['copy','toCy','fromCy','spell','read','join'].includes(m)||(!prefs.autoplay&&!auditory(m)&&m!=='letter')
+const silent=m=>isMeaning(m)||['copy','toCy','fromCy','spell','read','join'].includes(m)||(!prefs.autoplay&&!auditory(m)&&m!=='letter')
 const splitLetters=text=>parse(text).map(c=>c===mark?ar(c):'<span>'+ar(c)+'</span>').join('')
 function pool(mode){
  let a=mode==='letter'?letters:words
@@ -223,6 +227,7 @@ function pool(mode){
  const ids=chapterIds(s.scope)
  a=a.filter(y=>ids.has(y.id))
  }
+ if(isMeaning(mode))a=a.filter(w=>glosses.get(w)?.length)
  if(['listen','fromCy','join'].includes(mode))a=a.filter(hasChoices)
  if(s.target>=0)a=a.filter(y=>y.ar.includes(letters[s.target].ar))
  if(['letter','hearLetter'].includes(mode)&&s.pos>=0)a=a.filter(y=>forms(y.ar)[s.pos])
@@ -305,7 +310,7 @@ async function next(){
  }
  }else if(!pool(mode).length)return summary()
  // A saved question may predate the stricter distractor rules.
- if(s.current&&['join','listen','fromCy'].includes(s.actual)&&!hasChoices(records.get(s.current))){
+ if(s.current&&(isMeaning(s.actual)?!pool(s.actual).some(w=>w.id===s.current):['join','listen','fromCy'].includes(s.actual)&&!hasChoices(records.get(s.current)))){
  s.current=null;s.elapsed=0;assisted=s.helped=false
  }
  if(s.current){x=records.get(s.current);m=s.actual;reason=s.reason}
@@ -340,12 +345,12 @@ async function next(){
  }else{
  let fs=forms(x.ar)
  const glyph=m==='letter'?(s.pos>=0?fs[s.pos]:shuffle(fs.slice(1))[0]):null
- let q=auditory(m)?'':m==='join'?'<div class="slots" dir="rtl">'+splitLetters(x.ar)+'</div>':m==='letter'?ar(glyph):m==='fromCy'?x.cy:ar(x.ar)
+ let q=auditory(m)?'':m==='join'?'<div class="slots" dir="rtl">'+splitLetters(x.ar)+'</div>':m==='letter'?ar(glyph):m==='fromZh'?escapeHTML(x.zh):m==='fromCy'?x.cy:ar(x.ar)
  const {options,labels}=choiceSet(x,m,s.pos)
  choiceView={form:fs.indexOf(glyph),options:options.map((y,i)=>({id:y.id,form:m==='hearLetter'?forms(y.ar).indexOf(labels[i]):0}))}
- const instruction={hearLetter:'听发音，选出对应的字母',letter:'选出同一个字母的独立形',join:'从右向左看，选出连写相同的词',listen:'听发音，选出对应的词',toCy:'选出对应的西里尔拼写',fromCy:'选出对应的托特文拼写'}
+ const instruction={fromZh:'根据汉语释义，选出对应的托特文',toZh:'选出对应的汉语释义',hearLetter:'听发音，选出对应的字母',letter:'选出同一个字母的独立形',join:'从右向左看，选出连写相同的词',listen:'听发音，选出对应的词',toCy:'选出对应的西里尔拼写',fromCy:'选出对应的托特文拼写'}
  task.className='splitTask choice'
- task.innerHTML='<div class="stimulus"><small class="center">'+instruction[m]+'</small>'+prompt(q)+'</div><div class="answerPane"><div class="grid">'+options.map((y,i)=>btn(m==='toCy'?'<bdi>'+labels[i]+'</bdi>':ar(labels[i]),'choose('+i+')')).join('')+'</div><section class="center">'+btn('不知道','answer(false)','flat')+'</section></div>'
+ task.innerHTML='<div class="stimulus"><small class="center">'+instruction[m]+'</small>'+prompt(q)+'</div><div class="answerPane"><div class="grid">'+options.map((y,i)=>btn(m==='toCy'||m==='toZh'?'<bdi>'+escapeHTML(labels[i])+'</bdi>':ar(labels[i]),'choose('+i+')')).join('')+'</div><section class="center">'+btn('不知道','answer(false)','flat')+'</section></div>'
  window.choose=i=>{if(reviewDialog||locked||!started||performance.now()-started<160)return
  if(s.timed&&performance.now()-started>=s.limit)return tick()
  task.querySelectorAll('.grid button').forEach((el,j)=>{if(options[j]===x)el.classList.add('good');else if(j===i)el.classList.add('bad')})
@@ -353,7 +358,7 @@ async function next(){
  }
  if(task.classList.contains('splitTask'))task.querySelector('.stimulus').append($('sound'))
  if($('paper'))task.querySelector('.reference').append($('sound'))
- if(!auditory(m)&&!['blind','ink'].includes(m)){
+ if(!auditory(m)&&!isMeaning(m)&&!['blind','ink'].includes(m)){
  $('guide').innerHTML=btn('看字形提示','showGuide()','flat')
  }
  if(auditory(m)){
