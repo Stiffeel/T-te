@@ -7,7 +7,7 @@ import {service} from './server.mjs'
 
 const read=f=>readFileSync(f,'utf8')
 const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks})')
-for(const [cy,cue] of Object.entries({й:'иии',е:'ееее',у:'ууу',ұ:'ұн'}))assert.equal(letters.find(l=>l.cy===cy).cue,cue)
+for(const [cy,cue] of Object.entries({й:'иии',е:'ее',у:'ууу',ұ:'ұұ'}))assert.equal(letters.find(l=>l.cy===cy).cue,cue)
 for(const x of letters){
  for(let pos=-1;pos<forms(x.ar).length;pos++){
  const {options,labels}=choiceSet(x,'hearLetter',pos)
@@ -28,6 +28,7 @@ for(const x of words){
  assert.equal(new Set(options.map(w=>w.zh)).size,4)
  if(mode==='fromZh'&&hasChoices(x))for(const y of options)assert(align(x.ar,y.ar).filter(([a,b])=>a!==b).length<=2)
  }
+ assert.equal(new Set(choiceSet(x,'listen').labels).size,4)
  if(hasChoices(x))for(const mode of ['join','listen','fromCy']){
  const {options,labels}=choiceSet(x,mode)
  assert.equal(new Set(labels).size,4)

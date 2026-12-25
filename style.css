@@ -101,7 +101,9 @@ main>nav button{padding-block:5px}
 .letterDetail{display:grid;grid-template-columns:1fr 1fr;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px}
 .letterFocus{grid-row:span 2}
 .letterFocus .letterPlay>.ar{font-size:clamp(44px,7dvh,68px);line-height:1.4;color:var(--green)}
-.letterFocus .sound{margin:0;gap:2px}
+.letterFocus .sound{margin:0;gap:2px;min-height:44px}
+.sound small:empty,#voiceTest small:empty{display:none}
+.letterReplay{width:7.8em;white-space:nowrap}
 .letterFocus .sound button{min-height:44px;padding:6px 12px}
 .letterFocus small{font-size:.78rem}
 .letterForms{display:flex;align-items:center;justify-content:space-evenly}
@@ -109,8 +111,10 @@ main>nav button{padding-block:5px}
 .examples{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px}
 .examples button{padding:0 3px}
 .examples .ar{font-size:1.35rem}
-.alphabet{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,1fr)}
-.alphabet button{padding:0;display:grid;place-items:center}
+.alphabet{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,1fr)}
+.alphabet button{padding:0;display:flex;align-items:center;justify-content:center;gap:3px}
+.alphabet button small{font-size:.77rem}
+.alphabet button:has(small) .ar{font-size:clamp(21px,3.2dvh,34px)}
 .alphabet .ar{font-size:clamp(25px,3.8dvh,36px);line-height:1.45}
 .markNote{margin:6px 0 0;text-align:center}
 .markNote .ar{font-size:1.45rem;line-height:1.25}
@@ -487,3 +491,10 @@ main>nav button{padding-block:5px}
  .modeList h3{margin-bottom:2px;font-size:.85rem}
  .modeList button{padding:5px 6px;font-size:.89rem}
 }
+
+#coverage .masteryLink{font-size:inherit;color:var(--green);font-weight:600;min-height:44px;padding:0 4px;margin:-8px 0}
+.masteryTabs,.masteryRow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0}
+.masteryTabs button{padding:5px 0;font-size:.81rem}
+.masteryTabs button[aria-pressed=true]{background:var(--green);color:white}
+.masteryRow{grid-template-columns:repeat(3,1fr);margin:4px 0;text-align:center;background:#edf4f0;border-radius:10px;padding:6px}
+.masteryRow small{font-size:.8rem;color:var(--green)}

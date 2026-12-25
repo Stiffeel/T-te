@@ -4,6 +4,8 @@ function parse(s){
 }
 const cells=s=>parse(s).filter(c=>c!==mark)
 function forms(c){
+ if(c.startsWith(mark)&&c.length>1)return forms(c.slice(1)).map(form=>mark+form)
+ if(c.length>1)return [c,'ـ'+c]
  return 'ادرزوۇۆۋە'.includes(c)?[c,'ـ'+c]:[c,'ـ'+c,c+'ـ','ـ'+c+'ـ']
 }
 function align(expected,actual){
@@ -24,11 +26,60 @@ function shuffle(a){
  return a
 }
 const isMeaning=m=>m==='fromZh'||m==='toZh'
-const skill=m=>isMeaning(m)?m:({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
+const separateSkill=m=>isMeaning(m)||m==='toCy'||m==='listen'
+const skill=m=>separateSkill(m)?m:({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
 const cards=new Map(),encountered=new Set(),seen=new Set(),recent=[],errors=new Map()
 const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
+// Rebuild the three independent dimensions from synced evidence, including older records.
+const mastery=new Map(),dayMs=86400000,intervals=[3,7,14,30,60,120]
+const dimensions=['meaning','sound','hearing']
+const dimension=m=>isMeaning(m)?'meaning':m==='read'||m==='reading'||m==='toCy'?'sound':m==='listen'?'hearing':null
+function levelOf(state){
+ return dimensions.filter(k=>state?.[k]?.due).length
+}
+function trackMastery(e){
+ const key=dimension(e.mode)
+ if(!key)return
+ let state=mastery.get(e.item)
+ if(!state){state={};mastery.set(e.item,state)}
+ const d=state[key]??={samples:[],due:0,step:0}
+ const sample={day:Math.floor(e.time/dayMs),mode:e.mode,ms:e.ms,ok:e.ok&&!e.hard}
+ const a=d.samples,n=key==='sound'?5:6
+ // At most two observations per UTC day, even across synced devices.
+ const today=a.filter(v=>v.day===sample.day)
+ if(today.length>=2)a.splice(a.indexOf(today.find(v=>v.mode===sample.mode)||today[0]),1)
+ a.push(sample)
+ if(a.length>n)a.shift()
+ if(!e.ok){
+ d.due=0;d.step=0
+ return
+ }
+ if(d.due){
+ if(e.time>=d.due){
+ if(!e.hard&&(e.mode!=='toCy'||e.ms<=3000))d.step=Math.min(d.step+1,intervals.length-1)
+ d.due=e.time+intervals[d.step]*dayMs
+ }
+ return
+ }
+ if(a.length<n||!sample.ok||new Set(a.map(v=>v.day)).size<3)return
+ if(a.filter(v=>v.ok).length<n-1||!a.slice(-2).every(v=>v.ok))return
+ if(key==='meaning'&&['fromZh','toZh'].some(m=>a.filter(v=>v.mode===m&&v.ok).length<2))return
+ if(key==='hearing'&&!a.slice(-3).every(v=>v.ok))return
+ if(key==='sound'){
+ const times=a.filter(v=>v.mode==='toCy'&&v.ok).map(v=>v.ms)
+ if(times.length<2||median(times)>3000)return
+ }
+ d.due=e.time+intervals[0]*dayMs
+}
+function dimensionDue(id,m){
+ const state=mastery.get(id)
+ if(!state)return 0
+ if((m==='join'||m==='fromCy')&&levelOf(state)===3)return Math.min(...dimensions.map(k=>state[k].due))
+ return state[dimension(m)]?.due||0
+}
 function replay(events){
+ mastery.clear()
  cards.clear();encountered.clear();seen.clear();recent.length=0;errors.clear()
  appendEvents(events.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)))
 }
@@ -37,13 +88,17 @@ function appendEvents(events){
  if(e.item.startsWith('sentence-'))continue
  encountered.add(e.item)
  if(e.skill==='exposure')continue
- const k=e.item+'/'+e.skill
+ const k=e.item+'/'+(separateSkill(e.mode)?e.mode:e.skill)
  seen.add(e.item)
  if(e.wrong)errors.set(e.item+'/'+e.wrong,(errors.get(e.item+'/'+e.wrong)||0)+1)
  recent.push(e);if(recent.length>500)recent.shift()
  if(['copy','trace'].includes(e.skill)||e.hint||e.repeat)continue
+ trackMastery(e)
  let c=cards.get(k)||{level:0,due:0}
- if(e.time<c.due)continue
+ if(e.time<c.due){
+ if(dimension(e.mode)&&!e.ok){c.weak=true;c.due=e.time+600000}
+ continue
+ }
  if(fsrsEngine){
  const {Rating,createEmptyCard}=globalThis.ToteFSRS
  const now=new Date(e.time)
@@ -55,28 +110,41 @@ function appendEvents(events){
  cards.set(k,{level,weak:!e.ok||e.hard,due:e.time+(e.ok?[1,1,3,7,14,30,60][level]*86400000:600000)})
  }
 }
-function bucket(x,m){
+function bucket(x,m,now=Date.now()){
+ const due=dimensionDue(x.id,m)
+ if(due)return due<=now?'due':'resting'
  const c=cards.get(x.id+'/'+skill(m))
- return !c?'new':c.weak?'weak':c.due<=Date.now()?'due':'known'
+ return !c?'new':c.weak?'weak':c.due<=now?'due':'known'
 }
 function selectItem(pool,m,s){
- const retry=s.retry.find(r=>r.at<=s.n&&pool.some(x=>x.id===r.id)&&r.id!==s.last)
+ const now=Date.now()
+ const retry=s.retry.find(r=>r.at<=s.n&&(!r.mode||r.mode===m)&&pool.some(x=>x.id===r.id)&&r.id!==s.last&&dimensionDue(r.id,m)<=now)
  if(retry){s.retry.splice(s.retry.indexOf(retry),1);return [records.get(retry.id),'retry']}
- let candidates=shuffle(pool).filter(x=>x.id!==s.last||pool.length===1)
- const fresh=candidates.filter(x=>!s.used.includes(x.id))
- if(fresh.length)candidates=fresh
- const target=candidates.filter(x=>bucket(x,m)==='due').length>20?'due':['new','weak','due','weak','new','known','due','weak','new','weak'][s.n%10]
- for(const b of [target,'due','weak','new','known']){
- const x=candidates.find(x=>bucket(x,m)===b)
- if(x)return [x,b]
+ const used=new Set(s.used),groups=new Map()
+ for(const x of pool){
+ if(x.id===s.last&&pool.length>1)continue
+ const b=bucket(x,m,now)
+ if(!groups.has(b))groups.set(b,{fresh:[],repeat:[]})
+ groups.get(b)[used.has(x.id)?'repeat':'fresh'].push(x)
  }
+ // Preserve the shuffled mode cycle. Weights only choose the word within this mode.
+ const weights={weak:35,known:30,new:20,due:13,resting:2}
+ const active=[...groups.keys()].filter(b=>b!=='resting')
+ let keys=active.filter(b=>groups.get(b).fresh.length)
+ if(!keys.length)keys=active
+ if(groups.has('resting')&&(!keys.length||Math.random()<0.02))keys=['resting']
+ if(groups.get('due')?.fresh.length>20)keys=['due']
+ let roll=Math.random()*keys.reduce((sum,k)=>sum+weights[k],0)
+ const b=keys.find(k=>(roll-=weights[k])<0)||keys.at(-1)
+ const group=groups.get(b),items=group.fresh.length?group.fresh:group.repeat
+ return [items[Math.floor(Math.random()*items.length)],b]
 }
 function choiceSet(x,mode,position=-1){
  const letter=['letter','hearLetter'].includes(mode)
  const pool=letter?letters:words
  if(mode==='hearLetter'&&position<0)position=shuffle(forms(x.ar).map((_,i)=>i))[0]
  const legal=mode==='hearLetter'?pool.filter(y=>forms(y.ar)[position]):pool
- const options=isMeaning(mode)?meaningChoices(x,mode):choices(x,legal,mode!=='toCy'&&!letter)
+ const options=mode==='listen'&&!hasChoices(x)?closestOptions(x,pool):isMeaning(mode)?meaningChoices(x,mode):choices(x,legal,mode!=='toCy'&&!letter)
  const labels=options.map(y=>mode==='toZh'?y.zh:mode==='toCy'?y.cy:mode==='hearLetter'?forms(y.ar)[position]:y.ar)
  if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>parse(v).join(''))).size!==4)throw Error('无法生成唯一选项')
  return {options,labels}
@@ -176,6 +244,12 @@ function closeWords(x){
  return neighbors.get(x)
 }
 const hasChoices=x=>closeWords(x).length>=3
+function closestOptions(x,pool){
+ const distinct=new Map()
+ for(const w of shuffle(pool))if(w.ar!==x.ar)distinct.set(w.ar,w)
+ const top=[...distinct.values()].map(w=>({w,d:nearDistance(x.ar,w.ar,Math.max(x.ar.length,w.ar.length))})).sort((a,b)=>a.d-b.d)
+ return shuffle([x,...top.slice(0,3).map(v=>v.w)])
+}
 function choices(x,pool,strict=false){
  const near=['بپتني','جچح','درز','سش','عف','قكگڭ','وۆۇۋ','ىياە','لما','ەھح']
  const candidates=strict?closeWords(x):pool.filter(y=>y!==x&&y.ar!==x.ar).map(y=>({y,distance:x.type==='letter'?(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?0:1):nearDistance(x.ar,y.ar)}))

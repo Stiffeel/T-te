@@ -57,6 +57,7 @@ try{
  assert.equal(response.status,200,item.id)
  await response.arrayBuffer()
  }
+ assert(requests.includes('ұұ')&&requests.includes('ее'))
  assert(requests.includes('ті'))
  assert(!requests.includes('т'))
  assert.equal(requests.length,new Set([...records.values()].map(item=>item.cue||item.cy)).size)

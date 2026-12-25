@@ -95,10 +95,18 @@ add('描述',`
 بەس|бес|五|bes
 `)
 const words=[...records.values()]
-const letters=[...'ابپتجچحدرزسشعفقكگڭلمنھوۇۆۋىەي'].map((ar,i)=>{
- const cy='а б п т ж ч х д р з с ш ғ ф қ к г ң л м н һ о ұ в у ы е й'.split(' ')[i]
+const letters=[...'ابپتجچحدرزسشعفقكگڭلمنھوۇۆۋىەي','ٴا','ٴو','ٴۇ','ٴى'].map((ar,i)=>{
+ const cy='а б п т ж ч х д р з с ш ғ ф қ к г ң л м н һ о ұ в у ы е й ә ө ү і'.split(' ')[i]
  // Teaching syllables only. Keep the written answer and the voice prompt separate.
- const cue=({қ:'қы',ғ:'ғы',ң:'аң',и:'иии',й:'иии',е:'ееее',у:'ууу',ұ:'ұн',х:'ха',һ:'һа'})[cy]||('аоұые'.includes(cy)?cy:cy+'і')
+ const cue=({қ:'қы',ғ:'ғы',ң:'аң',и:'иии',й:'иии',е:'ее',у:'ууу',ұ:'ұұ',ә:'ән',ө:'өр',ү:'үн',і:'іс',х:'ха',һ:'һа'})[cy]||('аоұые'.includes(cy)?cy:cy+'і')
  const x={ar,cy,cue,id:'letter-'+ar,type:'letter',zh:'',version:1}
  records.set(x.id,x);return x
 })
+
+// Combinations are reference examples, never single-letter quiz targets.
+const combinations=[['يا','я'],['يۋ','ю'],['يو','ё']].map(([ar,cy])=>{
+ const entry={id:'combo-'+ar,ar,cy,cue:cy,type:'letter',combination:true,zh:'',version:1}
+ records.set(entry.id,entry)
+ return entry
+})
+const alphabetItems=[...letters,...combinations]

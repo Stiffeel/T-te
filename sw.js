@@ -1,4 +1,4 @@
-const version='tote-shell-v1-19',assets=['./','index.html','style.css','bank.js','scheduler.js','engine.js','account.js','playback.js','review.js','vocab.js','library.js','app.js','ink.js','storage.js','phonetic.js','general.js','app.webmanifest','icon.svg']
+const version='tote-shell-v1-20',assets=['./','index.html','style.css','bank.js','scheduler.js','engine.js','account.js','playback.js','review.js','vocab.js','library.js','app.js','ink.js','storage.js','phonetic.js','general.js','app.webmanifest','icon.svg']
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets.map(path=>new Request(new URL(path,self.location),{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('tote-shell-')&&k!==version).map(k=>caches.delete(k)))))
 self.onfetch=e=>{

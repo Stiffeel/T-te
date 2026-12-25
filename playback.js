@@ -119,6 +119,7 @@ async function pronounce(item,host,force=false,required=false,output=speaker,onE
  const button=document.createElement('button')
  const playLabel=letter?'重听字母':'重听发音'
  const text=document.createElement('small')
+ if(letter)button.className='letterReplay'
  host.replaceChildren(button,text)
  button.textContent='载入发音…';button.disabled=true
  let url=clips.get(item.id)
@@ -140,7 +141,6 @@ async function pronounce(item,host,force=false,required=false,output=speaker,onE
  output.src=url
  button.disabled=false
  button.textContent=letter?'播放字母':'播放发音'
- if(letter&&item.cue!==item.cy)text.textContent='字母示读'
  let waiting
  if(required)waiting=new Promise(resolve=>{unblock=resolve})
  function complete(ok){if(epoch===audioEpoch&&required){unblock?.(ok);unblock=null}}
