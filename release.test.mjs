@@ -101,9 +101,9 @@ runInNewContext(read('engine.js')+'\n'+read('ink.js'),{window:win,document:doc,d
 for(let page=0;page<50;page++){
  let dots=0,strokes=0
  const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
- const c={clientWidth:720,getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:720,height:650}),setPointerCapture(){throw Error('capture unavailable')},hasPointerCapture:()=>false}
+ const c=Object.assign(new EventTarget(),{clientWidth:720,getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:720,height:682}),setPointerCapture(){throw Error('capture unavailable')},hasPointerCapture:()=>false})
  const buttons=Array.from({length:5},()=>({setAttribute(){}}))
- const host={querySelectorAll:s=>s==='button'?buttons:[c,c],replaceChildren(){}}
+ const main=new EventTarget(),host={closest:()=>main,querySelectorAll:s=>s==='button'?buttons:[c,c],replaceChildren(){}}
  const ink=win.makeInk(host,'قازاق',false)
  const point={pointerType:'pen',pointerId:1,clientX:70,clientY:120,timeStamp:1,pressure:.4,buttons:1,preventDefault(){}}
  c.onpointerdown({...point,pointerType:'touch'})
@@ -120,6 +120,55 @@ for(let page=0;page<50;page++){
  buttons[3].onclick();assert.equal(dots,2)
  buttons[4].onclick();assert.equal(dots,0)
  buttons[2].onclick();assert.equal(dots,2)
+ const fire=(target,type,props={})=>target.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),props))
+ assert.equal(fire(main,'selectstart'),false)
+ // Pen moves still reach us outside the canvas after capture failure/loss.
+ c.onpointerdown({...point,timeStamp:10})
+ fire(c,'lostpointercapture',{pointerId:1})
+ assert(ink.active())
+ const before=strokes
+ fire(win,'pointermove',{pointerId:1,pointerType:'pen',buttons:1,pressure:.4,clientX:72,clientY:122})
+ assert.equal(strokes,before+1)
+ fire(win,'pointercancel',{pointerId:1,pointerType:'touch'})
+ assert(ink.active())
+ fire(win,'pointerup',{pointerId:1,clientX:74,clientY:123})
+ assert(!ink.active())
+ const prev=dots
+ c.onpointermove({...point,target:c,timeStamp:11,buttons:0,pressure:0})
+ assert.equal(dots,prev)
+ c.onpointermove({...point,target:c,timeStamp:12})
+ assert.equal(dots,prev+1)
+ fire(win,'pointercancel',{pointerId:1})
+ const stylus={touchType:'stylus',identifier:5,clientX:80,clientY:8,force:.5}
+ const touch=(type,p=stylus)=>fire(c,type,{changedTouches:[p]})
+ touch('touchstart',{...stylus,touchType:'direct'})
+ assert.equal(dots,prev+1)
+ assert.equal(touch('touchstart'),false)
+ touch('touchmove',{...stylus,clientY:25})
+ touch('touchend')
+ assert.equal(dots,prev+2)
+ assert(!ink.active())
+ // Both orderings must produce one stroke per gesture.
+ touch('touchstart')
+ c.onpointerdown({...point,clientX:80,clientY:8,timeStamp:performance.now()})
+ touch('touchend')
+ assert.equal(dots,prev+3)
+ c.onpointerdown({...point,clientX:80,clientY:8,timeStamp:performance.now()})
+ touch('touchstart')
+ fire(win,'pointerup',{pointerId:1,clientX:75,clientY:120})
+ touch('touchend')
+ assert.equal(dots,prev+4)
+ assert(!ink.active())
+ // A missing stylus end must not swallow a later pen stroke at the same spot.
+ touch('touchstart')
+ c.onpointerdown({...point,clientX:81,clientY:8,timeStamp:performance.now()+90})
+ assert.equal(dots,prev+6)
+ ink.finishStroke()
+ buttons[2].onclick();assert.equal(dots,prev+5)
+ buttons[2].onclick();assert.equal(dots,prev+4)
+ buttons[3].onclick();buttons[3].onclick();assert.equal(dots,prev+6)
  ink.destroy()
+ assert.equal(fire(main,'selectstart'),true)
+ assert.equal(touch('touchstart'),true)
 }
-console.log('PASS 50 ink pages, close pen taps, missed release, capture failure, palm filtering, undo, redo, reversible clear')
+console.log('PASS 50 ink pages, rapid taps, missed down, capture loss, Pencil touch fallback, selection suppression, palm filtering, undo, redo, reversible clear')

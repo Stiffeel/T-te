@@ -33,7 +33,16 @@ try{
  await window.next()
  }else await window.start(key)
  },view)
- if(['ink','blind'].includes(view))await page.waitForSelector('canvas')
+ if(['ink','blind'].includes(view)){
+ await page.waitForSelector('canvas')
+ const paper=await page.evaluate(()=>{
+ const [a,b]=Array.from(document.querySelectorAll('.inkSurface canvas'),c=>c.getBoundingClientRect())
+ const sample=getComputedStyle(document.querySelector('.writing .reference'))
+ const tools=document.querySelector('.paper .tools').getBoundingClientRect()
+ return {same:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1),noSelect:sample.userSelect==='none'||sample.webkitUserSelect==='none',clear:tools.bottom<=b.top,ratio:b.width/b.height}
+ })
+ assert(paper.same&&paper.noSelect&&paper.clear&&Math.abs(paper.ratio-720/682)<0.01,JSON.stringify({width,height,view,paper}))
+ }
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
  const overflow=await page.evaluate(()=>{
  const targets=document.querySelectorAll('html,body,main,.letterPane,.practiceBody,.settingsPane,.modeList,.catalog aside,.paper,.metrics')
