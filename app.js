@@ -26,6 +26,7 @@ const toggle=(k,l)=>'<label>'+l+'<input type="checkbox" '+(prefs[k]?'checked':''
 const select=(k,l,a,v)=>'<label>'+l+'<select id="'+k+'">'+a.map(([id,n])=>'<option value="'+id+'" '+(String(id)===String(v)?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'
 function setPref(k,v){prefs[k]=v;put('prefs',prefs)}
 let s,x,m,reason,started,locked,timeout,clock,ink,assisted=false
+let revealedMs=null,answerPlayback=null
 function page(html,view=''){
  if(reviewDialog){reviewDialog.close();reviewDialog=null}
  silence();root.className=view;delete root.dataset.mode;root.innerHTML=html;scrollTo(0,0)
@@ -61,7 +62,7 @@ if(previous){
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3><div class="settingLinks">'+btn(icon('book')+'我的词表','openLibrary()')+btn('首页、题型与答对音效','trainingSettings()')+'</div>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用布局'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.6</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.7</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
@@ -210,11 +211,11 @@ function resume(){
 function save(){put('round',s)}
 function pause(){
  if(!s||s.saving||reviewDialog||ink?.active()||ink?.dirty()&&!locked&&!confirm('退出会清空本题笔迹。继续吗？'))return
- if(!locked&&started)s.elapsed=performance.now()-started
+ if(!locked&&started)s.elapsed=revealedMs??(performance.now()-started)
  save();home()
 }
 async function next(){
- stop();choiceView=null;locked=false;started=0;assisted=!!s?.helped
+ stop();choiceView=null;revealedMs=null;answerPlayback=null;locked=false;started=0;assisted=!!s?.helped
  if(!s)return
  if(auditory(s.mode)&&!speech.configured&&!available.size){
  if(loading)await loading
@@ -327,7 +328,7 @@ function beginAnswer(){
  tick()
 }
 function tick(){
- if(document.hidden||reviewDialog||locked||!started||!s?.timed)return
+ if(document.hidden||reviewDialog||locked||revealedMs!==null||!started||!s?.timed)return
  const ms=s.limit-(performance.now()-started)
  paintTimer(ms)
  if(ms<=0)answer(false)
@@ -348,12 +349,19 @@ function showGuide(){
 }
 function frozen(v){if(root.querySelector('.previous'))root.querySelector('.previous').disabled=v;$('task').querySelectorAll('button,input').forEach(el=>el.disabled=v)}
 function hide(){$('question').textContent='凭记忆写出';if($('parts'))$('parts').replaceChildren()}
-function skip(){if(s?.timed&&started&&performance.now()-started>=s.limit)return tick();if(!s||locked||ink?.active()||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false;next()}
+function skip(){if(revealedMs===null&&s?.timed&&started&&performance.now()-started>=s.limit)return tick();if(!s||locked||ink?.active()||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false;next()}
 function writingActions(){
  return '<small>请对照范字自评</small><div class="tools">'+btn('需再练','answer(false)')+btn('写对了','answer(true)','primary')+'</div>'
 }
 function reveal(){
- clearTimeout(timeout)
+ if(!started||locked||reviewDialog||revealedMs!==null)return
+ const elapsed=performance.now()-started
+ if(s.timed&&elapsed>=s.limit)return answer(false)
+ revealedMs=elapsed
+ clearTimeout(timeout);clearInterval(clock)
+ if(s.timed)paintTimer(s.limit-elapsed)
+ $('guide').replaceChildren()
+ answerSound()
  $('question').innerHTML=ar(x.ar)+aux(x)+meaning(x)+'<div dir="rtl" class="slots">'+parse(x.ar).map(ar).join(' ')+'</div>'
  if($('writeActions')){$('writeActions').innerHTML=writingActions();return}
  $('task').querySelector('.primary').outerHTML='<div class="tools">'+btn('直接读出','answer(true)')+btn('拼读后读出','answer(true,true)')+btn('没读出','answer(false)')+'</div><small>自评结果</small>'
@@ -403,7 +411,7 @@ function check(){
 }
 async function answer(ok,hard=false,wrong=null){
  if(reviewDialog||locked||!s||!started)return
- const elapsed=performance.now()-started
+ const elapsed=revealedMs??(performance.now()-started)
  const expired=s.timed&&elapsed>=s.limit
  if(ink?.active()&&!expired)return
  locked=true;clearTimeout(timeout);clearInterval(clock)
@@ -421,11 +429,14 @@ async function answer(ok,hard=false,wrong=null){
  const e={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:x.id,version:1,mode:m,skill:skill(m),round:s.id,reason:expired?'timeout':reason,repeat:s.used.includes(x.id),hint:assisted||['copy','ink'].includes(m),layout:prefs.layout,ok,hard,wrong,ms}
  put('seq',e.seq)
  $('guide').replaceChildren();$('skip').style.display='none'
+ // Keep replay controls usable when the writing or choice task is locked.
+ if(x.type!=='letter')$('task').before($('sound'))
  $('task').querySelectorAll('button,input').forEach(el=>el.disabled=true)
  $('feedback').innerHTML='<div class="feedback '+(ok?'good':$('field')?'miss':'bad')+'">'+(ok?'✓ 正确':expired?'超时 · 正确答案':'正确答案')+'　'+ar(x.ar)+(m==='toCy'?'　'+x.cy:aux(x))+meaning(x)+'</div>'
  if($('writeActions'))$('writeActions').hidden=true
  if($('paper'))$('paper').inert=true
  if($('question').querySelector('.meaning'))$('question').querySelector('.meaning').remove()
+ if(x.type!=='letter'&&!answerPlayback)answerSound()
  if(ok&&prefs.effect)playEffect()
  s.saving=true
  const snapshot=rememberAnswer(e)
@@ -446,18 +457,32 @@ async function answer(ok,hard=false,wrong=null){
  appendEvents([e])
  sync()
  if(!s||s.id!==e.round)return
- if(ok&&prefs.auto&&['letter','hearLetter','listen'].includes(m)){
+ const autoListen=ok&&prefs.auto&&m==='listen'
+ if(ok&&prefs.auto&&(['letter','hearLetter'].includes(m)||autoListen&&!prefs.answerAudio)){
  const wait=Number.isFinite(speaker.duration)&&!speaker.paused?(speaker.duration-speaker.currentTime)*1000:0
  timeout=setTimeout(next,Math.max(x.type==='letter'?250:1500,Math.min(2500,wait)))
  }
  else $('feedback').insertAdjacentHTML('beforeend',btn('下一题','next()','primary'))
- if(silent(m))answerSound()
+ if(answerPlayback){
+ $('feedback').append(answerPlayback.host)
+ answerPlayback.advance=silent(m)||autoListen
+ if(answerPlayback.finished)advanceAfterAudio(answerPlayback)
+ }
  if($('feedback').getBoundingClientRect().bottom>innerHeight)$('feedback').scrollIntoView({block:'nearest'})
+}
+function advanceAfterAudio(playback){
+ if(!playback.advance||answerPlayback!==playback||!playback.host.isConnected||reviewDialog||document.hidden||!locked||s?.saving)return
+ clearTimeout(timeout)
+ timeout=setTimeout(()=>{
+ if(answerPlayback===playback&&playback.host.isConnected&&!reviewDialog&&!document.hidden&&speaker.ended)next()
+ },550)
 }
 function answerSound(){
  const host=$('sound'),item=x
+ const playback=answerPlayback={host,advance:false,finished:false}
+ silence()
+ host.replaceChildren()
  host.hidden=false
- $('feedback').append(host)
  function manual(){
  const play=document.createElement('button')
  play.textContent='播放发音'
@@ -470,13 +495,11 @@ function answerSound(){
  manual()
  return
  }
- const advance=()=>{
- if(!host.isConnected||reviewDialog||document.hidden||!locked)return
- timeout=setTimeout(()=>{
- if(host.isConnected&&!reviewDialog&&!document.hidden&&speaker.ended)next()
- },550)
+ const ended=()=>{
+ playback.finished=true
+ advanceAfterAudio(playback)
  }
- pronounce(item,host,true,false,speaker,advance).then(ok=>{
+ pronounce(item,host,true,false,speaker,ended).then(ok=>{
  if(!ok&&host.isConnected&&!host.querySelector('button'))manual()
  })
 }
@@ -501,7 +524,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&s&&s.timed&&!locked){
  if(ink?.dirty()){
  ink.finishStroke()
- if(started){s.elapsed=performance.now()-started;started=0;save()}
+ if(started){s.elapsed=revealedMs??(performance.now()-started);started=0;save()}
  }else pause()
  }else if(!document.hidden&&ink?.dirty()&&s?.timed&&!started&&!locked){
  started=performance.now()-(s.elapsed||0);s.elapsed=0
