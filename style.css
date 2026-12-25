@@ -349,3 +349,28 @@ main>nav button{padding-block:5px}
  .catalog{flex:1;min-height:0;overflow:auto}
  .trainingPrefs .settingsPane{margin-bottom:22px}
 }
+#coverage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 12px;color:var(--green);font-size:.89rem;font-variant-numeric:tabular-nums}
+#coverage progress{margin-top:7px;height:7px}
+.meaning{color:#344740;font:500 1rem/1.5 system-ui,sans-serif;direction:ltr}
+#feedback .sound{margin:0;order:1}
+#feedback>.primary{order:2}
+@media (max-width:600px){
+ #feedback:not(:empty){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+ #feedback .feedback{width:100%}
+ #feedback>.primary{flex:1;min-width:110px}
+ #coverage{font-size:.8rem;margin-bottom:8px}
+ .progressPage .metrics{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
+ .progressPage .metric{display:grid;align-content:center;gap:4px;padding:6px 10px}
+ .progressPage .metric small{font-size:.76rem}
+ .exerciseHead{grid-template-columns:auto 1fr auto;text-align:center}
+}
+@media (min-width:760px) and (orientation:landscape){
+ #feedback .sound{max-width:25%}
+ .practiceBody:has(.feedback) .writing canvas{max-height:37dvh;width:auto;max-width:100%}
+}
+.wordPreview{height:100dvh;display:flex;flex-direction:column}
+.wordColumns{display:grid;grid-template-rows:1fr 1fr;flex:1;min-height:0;gap:12px}
+.wordColumns label{display:flex;align-items:stretch;flex-direction:column;border:0;min-height:0;padding:10px 0 0}
+.wordColumns textarea{flex:1;min-height:0;min-width:0;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;resize:none;font:1.2rem/1.6 "Geeza Pro",Tahoma,sans-serif;unicode-bidi:plaintext}
+.wordColumns textarea[readonly]{background:#f5f8f6}
+@media(min-width:760px){.wordColumns{grid-template-columns:1fr 1fr;grid-template-rows:1fr}}

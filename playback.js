@@ -28,10 +28,10 @@ function clearClips(){
  clips.clear();available.clear()
 }
 function silence(){
- unblock?.(false);unblock=null;audioEpoch++;speaker.pause();speaker.removeAttribute('src');speaker.load()
+ unblock?.(false);unblock=null;audioEpoch++;speaker.onended=null;speaker.pause();speaker.removeAttribute('src');speaker.load()
 }
 function voicePanel(){
- return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','非静音题自动发音')+
+ return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','非静音题自动发音')+toggle('answerAudio','静音题答后自动播放并继续')+
  '<small id="voiceInfo" role="status"></small><div id="voiceForm"></div></section>'
 }
 function showConfig(message=''){
@@ -99,7 +99,7 @@ function loadAudio(){
  })()
  return loading
 }
-async function pronounce(item,host,force=false,required=false,output=speaker){
+async function pronounce(item,host,force=false,required=false,output=speaker,onEnd=null){
  if(!host||!host.isConnected)return false
  if(loading&&!speech.configured)await loading
  if(!host.isConnected)return false
@@ -136,6 +136,7 @@ async function pronounce(item,host,force=false,required=false,output=speaker){
  if(clips.size>=12){const k=clips.keys().next().value;URL.revokeObjectURL(clips.get(k));clips.delete(k)}
  clips.set(item.id,url);available.add(item.id)
  }
+ output.onended=onEnd
  output.src=url
  button.disabled=false
  button.textContent=letter?'播放字母':'播放发音'
@@ -146,6 +147,7 @@ async function pronounce(item,host,force=false,required=false,output=speaker){
  async function play(){
  if(epoch!==audioEpoch||!host.isConnected)return
  try{
+ if(onEnd)clearTimeout(timeout)
  output.currentTime=0;await output.play()
  button.textContent=playLabel;complete(true)
  }catch(e){

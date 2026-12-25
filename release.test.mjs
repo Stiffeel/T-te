@@ -57,6 +57,16 @@ try{
  const synced=(await (await sync(other,[])).json()).events
  assert.equal(synced.length,1)
  assert.equal(words.find(w=>w.id===synced[0].item).ar,'ٴتىل')
+ const exposure={...event,id:uid(),round:uid(),item:sentences[0].id,seq:2,skill:'exposure',reason:'shown',hint:true,repeat:true,ok:false,ms:0}
+ assert.equal((await sync(session,[exposure])).status,200)
+ const full=(await (await sync(other,[])).json()).events
+ const state=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';replay(events);({encountered,seen,recent,cards})',{events:full})
+ assert.equal(state.encountered.size,2)
+ assert(state.encountered.has(exposure.item))
+ assert(!state.seen.has(exposure.item))
+ assert.equal(state.recent.length,1)
+ assert.equal(state.cards.size,1)
+ console.log('PASS synced exposure counts toward coverage only')
  assert.equal((await call('reset',session,'POST',{version:0,confirm:'重置学习进度'})).status,200)
  assert.equal((await sync(other,[event])).status,409)
  assert.deepEqual((await (await sync(other,[],1)).json()).events,[])

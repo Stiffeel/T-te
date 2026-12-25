@@ -25,14 +25,16 @@ function shuffle(a){
 }
 const skill=m=>({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading',sentence:'reading',transfer:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
-const cards=new Map(),seen=new Set(),recent=[],errors=new Map()
+const cards=new Map(),encountered=new Set(),seen=new Set(),recent=[],errors=new Map()
 const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
 function replay(events){
- cards.clear();seen.clear();recent.length=0;errors.clear()
+ cards.clear();encountered.clear();seen.clear();recent.length=0;errors.clear()
  appendEvents(events.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)))
 }
 function appendEvents(events){
  for(const e of events){
+ encountered.add(e.item)
+ if(e.skill==='exposure')continue
  const k=e.item+'/'+e.skill
  seen.add(e.item)
  if(e.wrong)errors.set(e.item+'/'+e.wrong,(errors.get(e.item+'/'+e.wrong)||0)+1)
@@ -97,4 +99,17 @@ function choices(x,pool,strict=false){
  const candidates=strict?closeWords(x):pool.filter(y=>y!==x&&y.ar!==x.ar).map(y=>({y,distance:x.type==='letter'?(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?0:1):align(x.ar,y.ar).filter(([a,b])=>a!==b).length}))
  const score=({y,distance})=>distance*10+Math.abs(x.ar.length-y.ar.length)-Math.min(4,errors.get(x.id+'/'+y.id)||0)
  return shuffle([x,...shuffle(candidates).sort((a,b)=>score(a)-score(b)).slice(0,3).map(c=>c.y)])
+}
+// Keep the first surface form. Only the comparison key is normalized.
+function splitVocabulary(text){
+ const unique=new Map()
+ let total=0
+ for(const match of text.matchAll(/[\p{L}\p{M}]+/gu)){
+ const raw=match[0]
+ if(!/[\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Latin}]/u.test(raw)||!/\p{L}/u.test(raw.replaceAll(mark,'')))continue
+ const key=raw.normalize('NFC').toLowerCase()
+ if(!unique.has(key))unique.set(key,raw)
+ total++
+ }
+ return {items:[...unique.values()],total}
 }

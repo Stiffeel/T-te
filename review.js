@@ -2,7 +2,7 @@
 let choiceView=null,reviewDialog=null
 function rememberAnswer(e){
  const typed=$('field')
- return {item:x.id,mode:m,ok:e.ok,hard:e.hard,wrong:e.wrong,
+ return {item:x.id,mode:m,expired:e.reason==='timeout',ok:e.ok,hard:e.hard,wrong:e.wrong,
   typed:typed?typed.value:null,choice:choiceView}
 }
 function previousButton(){
@@ -50,7 +50,7 @@ function openHistory(round,total,first=0){
  const {mode,choice,typed,ok}=entry
  const content=document.createElement('section')
  content.className='past'
- content.innerHTML='<header><small>第 '+index+' 题 · '+names[mode]+'</small><strong class="'+(ok?'yes':'no')+'">'+(ok?'✓ 正确':'× 错误')+'</strong></header>'
+ content.innerHTML='<header><small>第 '+index+' 题 · '+names[mode]+'</small><strong class="'+(ok?'yes':'no')+'">'+(ok?'✓ 正确':entry.expired?'超时':'× 错误')+'</strong></header>'
  if(choice){
  const prompt=document.createElement('div')
  prompt.className='prompt'
@@ -69,21 +69,22 @@ function openHistory(round,total,first=0){
  grid.append(el)
  }
  content.append(grid)
- if(!ok&&!entry.wrong)content.insertAdjacentHTML('beforeend','<small>你的回答 · 不知道</small>')
+ if(!entry.expired&&!ok&&!entry.wrong)content.insertAdjacentHTML('beforeend','<small>你的回答 · 不知道</small>')
  }else if(typed!==null){
  content.insertAdjacentHTML('beforeend','<small>你的拼写</small>')
  const response=document.createElement('bdi')
  response.className='ar';response.dir='rtl';response.textContent=typed||'未输入'
  content.append(response)
  if(!ok)content.append(spellingDiff(item.ar,typed))
- }else{
+ }else if(!entry.expired){
  const written=['ink','blind'].includes(mode)
  content.insertAdjacentHTML('beforeend','<small>你的自评 · '+(written?(ok?'写对了':'需再练'):(ok?(entry.hard?'拼读后读出':'直接读出'):'没读出'))+'</small>')
  }
  if(!choice||auditory(mode)||mode==='letter'){
  content.insertAdjacentHTML('beforeend','<div class="pastKey"><small>正确答案</small>'+ar(item.ar)+aux(item)+'</div>')
  }
- if(mode!=='copy'&&(speech.configured||available.has(item.id))){
+ content.insertAdjacentHTML('beforeend',meaning(item))
+ if(speech.configured||available.has(item.id)){
  const audioHost=document.createElement('div'),listen=document.createElement('button')
  audioHost.className='sound';listen.textContent='重听本题'
  listen.onclick=()=>pronounce(item,audioHost,true,false,playback)

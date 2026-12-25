@@ -30,6 +30,15 @@ async function initialize(){
  db.onversionchange=()=>db.close()
  replay(await transact(s=>s.getAll()))
 }
+// First presentation counts towards coverage even if skipped. It never schedules a review.
+async function recordExposure(item,mode){
+ if(item.type==='letter'||encountered.has(item.id))return
+ const event={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:item.id,version:1,mode,skill:'exposure',round:uid(),reason:'shown',repeat:true,hint:true,layout:prefs.layout,ok:false,hard:false,wrong:null,ms:0,pending:1}
+ put('seq',event.seq)
+ encountered.add(item.id)
+ try{await transact(store=>store.add(event))}
+ catch{if(!seen.has(item.id))encountered.delete(item.id)}
+}
 async function sync(){
  if(!db||busy||resetting||!prefs.account||!canConnect)return
  busy=true
@@ -58,7 +67,7 @@ async function sync(){
  if(changed)replay(await transact(s=>s.getAll()))
  statusText=await transact(s=>s.index('pending').count(1))?'有待同步记录':'已同步'
  }catch(e){statusText=e.message||'待同步'}
- finally{busy=false;const el=document.getElementById('sync');if(el)el.textContent=statusText}
+ finally{busy=false;if(document.getElementById('coverage'))document.getElementById('coverage').innerHTML=coverage();const el=document.getElementById('sync');if(el)el.textContent=statusText}
 }
 addEventListener('online',sync)
 setInterval(()=>{if(!document.hidden)sync()},60000)

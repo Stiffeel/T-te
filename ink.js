@@ -129,6 +129,7 @@ window.makeInk=function(host,word,blind){
  document.addEventListener('visibilitychange',release,opts)
  const observer=new ResizeObserver(resize);observer.observe(host);resize();controls()
  return {
+ finishStroke:release,
  active:()=>!!active,
  dirty:()=>history.length>0||redo.length>0,
  destroy(){release();abort.abort();observer.disconnect();history=[];redo=[];host.replaceChildren()}
