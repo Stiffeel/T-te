@@ -1,8 +1,17 @@
 // Original trial material. Review before publishing. IDs are stable across reordering.
 const records=new Map()
+// Reviewed word-level spellings, including occurrences in sentences.
+const markedWords=new Set(['іні','тіл','сүт','түн','үй','бір','үш'])
+function preserveMarks(text,cy){
+ const tokens=cy.toLowerCase().split(/\s+/)
+ return text.normalize('NFC').split(/\s+/).map((part,i)=>
+ markedWords.has(tokens[i]?.replace(/[.!?]$/,''))&&!part.startsWith('\u0674')?'\u0674'+part:part
+ ).join(' ')
+}
 function add(theme,raw,type='word'){
  for(const line of raw.trim().split('\n')){
- const [ar,cy,zh,la]=line.split('|')
+ const [text,cy,zh,la]=line.split('|')
+ const ar=preserveMarks(text,cy)
  const id=type+'-'+cy
  if(records.has(id))throw Error(id)
  records.set(id,{id,ar,cy,zh,la,theme,type,version:1,source:'原创试练',review:'待复核',license:'未授权再发布',level:'初级',root:cy,affix:null,audio:null})
@@ -103,7 +112,7 @@ const words=[...records.values()].filter(x=>x.type==='word'),sentences=[...recor
 const letters=[...'ابپتجچحدرزسشعفقكگڭلمنھوۇۆۋىەي'].map((ar,i)=>{
  const cy='а б п т ж ч х д р з с ш ғ ф қ к г ң л м н һ о ұ в у ы е й'.split(' ')[i]
  // Teaching syllables only. Keep the written answer and the voice prompt separate.
- const cue=({қ:'қы',ғ:'ғы',ң:'аң',й:'ай',у:'ау',х:'ха',һ:'һа'})[cy]||('аоұые'.includes(cy)?cy:cy+'і')
+ const cue=({қ:'қы',ғ:'ғы',ң:'аң',и:'иии',й:'иии',е:'ееее',у:'ууу',ұ:'ұн',х:'ха',һ:'һа'})[cy]||('аоұые'.includes(cy)?cy:cy+'і')
  const x={ar,cy,cue,id:'letter-'+ar,type:'letter',zh:'',version:1}
  records.set(x.id,x);return x
 })

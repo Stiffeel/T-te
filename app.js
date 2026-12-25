@@ -15,10 +15,10 @@ const paths={
  review:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
  back:'M20 12H4l7-7m-7 7 7 7'}
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
-const ar=s=>'<bdi class="ar" dir="rtl" lang="kk-Arab">'+s+'</bdi>'
+const ar=s=>'<bdi class="ar" dir="rtl" lang="kk-Arab">'+s.replaceAll(mark,'<i class="softMark">'+mark+'</i>')+'</bdi>'
 const btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>'
 const aux=x=>'<small>'+(prefs.cy?x.cy:'')+' '+(prefs.la&&x.la?x.la:'')+'</small>'
-const nav=i=>'<nav>'+['首页','字母表','进度','设置'].map((s,j)=>btn(icon(['home','book','stats','settings'][j])+s,['home()','alphabet()','stats()','settings()'][j],i===j?'active':'')).join('')+'</nav>'
+const nav=i=>'<nav>'+['首页','全部训练','字母表','设置'].map((s,j)=>btn(icon(['home','menu','book','settings'][j])+s,['home()','special()','alphabet()','settings()'][j],i===j?'active':'')).join('')+'</nav>'
 const header=(s,f='home()',r='')=>'<header><button aria-label="返回" class="flat" onclick="'+f+'">'+icon('back')+'</button><h3>'+s+'</h3><span>'+r+'</span></header>'
 const pct=a=>a.length?Math.round(a.filter(e=>e.ok).length/a.length*100)+'%':'—'
 const statsRow=a=>'<div class="stats">'+a.map(([v,l])=>'<div><strong>'+v+'</strong><small>'+l+'</small></div>').join('')+'</div>'
@@ -37,30 +37,22 @@ function stop(){
 function home(){
  stop();s=null
  const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
- page('<header><h1>Töte</h1><button class="flat" aria-label="设置" onclick="settings()">'+icon('settings')+'</button></header><small>今日学习</small>'+
+ page('<header><h1>Töte</h1>'+btn(icon('stats')+'查看进度','stats()','flat progressLink')+'</header><small>今日学习</small>'+
  statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?cs.filter(c=>c.weak).length:'—','薄弱项目'],[pct(today),'识别准确率']])+
- '<div class="hero"><h2>自适应训练</h2><p>'+(saved?'已完成 '+saved.n+' 题 · '+names[saved.mode]:'根据掌握情况自动安排下一组练习')+'</p>'+btn(saved?'继续练习':'开始练习',saved?'resume()':"start('mix')")+'</div><div class="tiles">'+
- [
- ['letter','字母识别','辨认连接形',"start('letter')"],
- ['listen','听音选字母','独立形和连接形',"start('hearLetter')"],
- ['keyboard','看词拼写','看连写词 · 无声',"start('copy')"],
- ['dictation','听音拼写','只听发音写单词',"start('dictate')"],
- ['book','托特文选西里尔文','看词四选一',"start('toCy')"],
- ['pen','手写练习','临摹和独写',"start('ink')"],
- ['read','短句阅读','连贯朗读',"start('sentence')"],
- ['menu','全部训练','限时、专项与复习','special()']
- ].map(([i,t,l,f])=>btn(icon(i)+'<h3>'+t+'</h3><small>'+l+'</small>',f)).join('')+'</div>'+nav(0),'dashboard')
+ '<div class="hero"><h2>自适应训练</h2><p>'+(saved?'已完成 '+saved.n+' 题 · '+names[saved.mode]:prefs.duration?'随机限时 · '+prefs.duration/60+' 分钟':'根据掌握情况自动安排下一组练习')+'</p>'+btn(saved?'继续练习':'开始练习',saved?'resume()':"start('mix')")+'</div><div class="tiles">'+
+ prefs.pins.map(k=>btn(icon(tile[k]?.[0]||'book')+'<h3>'+names[k]+'</h3><small>'+(tile[k]?.[1]||'专项训练')+'</small>',"start('"+k+"')")).join('')+'</div>'+nav(0),'dashboard')
 }
 // Replace discontinued vocabulary questions in saved sessions without losing results.
 const previous=get('round')
 if(previous){
+ if(previous.mode==='time'){previous.mode='mix';previous.timed=true}
  for(const k of ['mode','actual'])if(previous[k]==='meaning')previous[k]='join'
  put('round',previous)
 }
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
- page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用试排 · 待核验'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.1 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+'</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3>'+btn('首页、题型与答对音效','trainingSettings()')+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用试排 · 待核验'],[2,'系统输入法']],prefs.layout)+
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.2 · '+(fsrsEngine?'FSRS 5.3.3':'基础间隔复习')+'</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
@@ -72,24 +64,51 @@ function alphabet(i=0){
  '<div class="letterForms" dir="rtl">'+forms(l.ar).map(ar).join('')+'</div>'+
  '<div class="examples" dir="rtl">'+examples.map(w=>btn(ar(w.ar),'playExample('+words.indexOf(w)+')','flat')).join('')+'</div></section>'+
  '<section class="alphabet">'+letters.map((l,j)=>btn(ar(l.ar),'alphabet('+j+')',j===i?'good':'')).join('')+'</section></div>'+
- '<small class="markNote">'+ar(mark)+'　词级软音标记，单独核对。</small>'+nav(1),'alphabetPage')
+ '<small class="markNote">'+ar(mark)+'　词级软音标记，单独核对。</small>'+nav(2),'alphabetPage')
  pronounce(l,$('sound'))
 }
 const auditory=mode=>['listen','dictate','hearLetter'].includes(mode)
-const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项',time:'限时挑战'}
+const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项'}
 const groups=[
  ['听音训练',['dictate','hearLetter','listen']],
  ['看词与字形',['copy','letter','join','flash']],
  ['文字转换',['toCy','fromCy','spell']],
  ['手写与阅读',['ink','blind','read','sentence','transfer']],
- ['综合训练',['mix','time','weak']]]
+ ['综合训练',['mix','weak']]]
+const tile={
+ letter:['letter','辨认连接形'],hearLetter:['listen','独立形和连接形'],copy:['keyboard','看连写词 · 无声'],dictate:['dictation','只听发音写单词'],
+ toCy:['book','看词四选一'],ink:['pen','对照字形临摹'],sentence:['read','连贯朗读'],fromCy:['book','看词四选一'],
+ listen:['listen','只听发音选词'],spell:['keyboard','输入托特文'],blind:['pen','凭记忆手写'],join:['letter','辨认完整词形'],
+ read:['read','朗读后自评'],flash:['keyboard','凭记忆输入'],transfer:['book','未见过的句子'],weak:['review','重练易错项']
+}
+const mixTypes=Object.keys(tile).filter(k=>!['weak','transfer'].includes(k))
+prefs.pins??=Object.keys(tile).slice(0,8)
+prefs.mix??=['letter','join','copy','hearLetter','read','dictate','flash','sentence',...(prefs.cy?['toCy']:[])]
+prefs.duration??=0
+function trainingSettings(){
+ const list=(key,keys)=>keys.map(k=>'<label>'+names[k]+'<input type="checkbox" value="'+k+'" '+(prefs[key].includes(k)?'checked':'')+' onchange="updateTypes(\''+key+'\',this)"></label>').join('')
+ page(header('训练偏好','settings()')+'<div class="preferences trainingPrefs"><div class="settingsPane"><h3>首页快捷练习</h3><small>最多 8 项，按勾选顺序排列。</small>'+list('pins',Object.keys(tile))+'</div>'+
+ '<div class="settingsPane"><h3>自适应训练</h3>'+select('duration','训练时长',[[0,'按每组题数'],[60,'1 分钟'],[180,'3 分钟'],[300,'5 分钟'],[600,'10 分钟']],prefs.duration)+
+ '<small>每轮随机遍历已勾选的可用题型。无发音时跳过听力题。</small>'+list('mix',mixTypes)+'</div><div class="settingsPane">'+effectPanel()+'</div></div>'+nav(3),'settingsPage')
+ $('duration').onchange=e=>setPref('duration',+e.target.value)
+ bindEffect()
+}
+function updateTypes(key,input){
+ const list=prefs[key].filter(k=>k!==input.value)
+ if(input.checked)list.push(input.value)
+ if(!list.length||key==='pins'&&list.length>8){
+ input.checked=!input.checked
+ return alert(!list.length?'请至少保留一种练习。':'首页最多显示 8 项，请先取消一项。')
+ }
+ setPref(key,list)
+}
 function special(){
  const list=groups.map(([title,keys])=>'<section><h3>'+title+'</h3><div>'+keys.map(k=>btn(names[k],"start('"+k+"',-1,-1,+$('count').value)")).join('')+'</div></section>').join('')
  page(header('全部训练')+'<div class="catalog"><div class="modeList">'+list+'</div><aside><h3>自选训练</h3>'+
  select('count','每组题数',counts,prefs.count)+select('mode','题型',Object.entries(names),'join')+
  select('target','目标字母',[[-1,'全部'],...letters.map((l,i)=>[i,l.ar])],-1)+select('pos','字母连接形',[[-1,'随机'],[0,'独立'],[1,'末形'],[2,'首形'],[3,'中形']],-1)+
  btn('开始自选训练',"start($('mode').value,+$('target').value,+$('pos').value,+$('count').value)",'primary')+
- '<small>看词拼写全程静音。听音拼写只播放单词，提交后显示拼写。</small></aside></div>','catalogPage')
+ '<small>看词拼写全程静音。听音拼写只播放单词，提交后显示拼写。</small></aside></div>'+nav(1),'catalogPage')
 }
 function stats(){
  const skills=['recognition','recall','copy','reading','trace','handwriting']
@@ -99,36 +118,46 @@ function stats(){
  return '<div class="metric"><div><h3>'+titles[i]+'</h3><small>'+(a.length?a.length+' 题 · '+(ms?'中位 '+(ms/1000).toFixed(1)+' 秒':'暂无正确记录'):'数据不足')+'</small></div><strong>'+pct(a)+'</strong></div>'
  }).join('')
  page(header('学习进度')+'<small>最近 '+recent.length+' 次作答 · '+statusText+'</small><div class="metrics">'+results+'</div>'+
- btn('再练薄弱项',"start('weak')",'primary')+nav(2),'progressPage')
+ btn('再练薄弱项',"start('weak')",'primary')+nav(-1),'progressPage')
 }
+const silent=m=>['toCy','fromCy','spell','read','join'].includes(m)
+const splitLetters=text=>parse(text).map(c=>c===mark?ar(c):'<span>'+ar(c)+'</span>').join('')
 function pool(mode){
  let a=mode==='letter'?letters:mode==='sentence'?sentences.filter((y,i)=>i<10||seen.has(y.id)):mode==='transfer'?sentences.slice(10).filter(y=>!seen.has(y.id)):words
- if(auditory(mode))a=(mode==='hearLetter'?letters:words).filter(y=>speech.configured||available.has(y.id))
+ if(auditory(mode))a=(mode==='hearLetter'?letters:words).filter(y=>navigator.onLine===false?clips.has(y.id):speech.configured||available.has(y.id))
  if(mode==='weak')a=[...records.values()].filter(y=>[...cards].some(([k,c])=>k.startsWith(y.id+'/')&&c.weak))
+ if(['listen','fromCy','join'].includes(mode))a=a.filter(hasChoices)
  if(s.target>=0)a=a.filter(y=>y.ar.includes(letters[s.target].ar))
  if(['letter','hearLetter'].includes(mode)&&s.pos>=0)a=a.filter(y=>forms(y.ar)[s.pos])
  return a
 }
+function eligibleModes(){
+ return prefs.mix.filter(k=>mixTypes.includes(k)&&pool(k).length)
+}
 async function start(mode,target=-1,pos=-1,count=prefs.count){
- if(auditory(mode)){
+ if(auditory(mode)||mode==='mix'&&prefs.mix.every(auditory)){
  const pageNode=root.firstChild
  if(loading)await loading
  if(!pageNode.isConnected)return
- if(!speech.configured&&!(mode==='hearLetter'?letters:words).some(y=>available.has(y.id))){
+ if(mode!=='mix'&&!speech.configured&&!(mode==='hearLetter'?letters:words).some(y=>available.has(y.id))){
  if(confirm('听力训练需要语音服务，是否前往设置连接账户并配置 Azure？')){settings();$('accountPanel').scrollIntoView()}
  return
  }
  }
  if(get('round')&&!confirm('结束暂停的练习并开始新一组？已提交记录会保留。'))return
- s={id:uid(),mode,target,pos,count:mode==='time'?0:count,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),left:60000}
- if(!pool(mode==='mix'&&target>=0?'letter':mode).length){s=null;return alert('当前没有符合条件的材料。')}
+ const timed=mode==='mix'&&prefs.duration>0
+ s={id:uid(),mode,target,pos,timed,count:timed?0:count,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),left:prefs.duration*1000}
+ if(mode==='mix'?!eligibleModes().length:!pool(mode).length){s=null;return alert(mode==='mix'?'暂无可用题型，请检查语音连接或调整训练偏好。':'当前没有符合条件的材料。')}
  next()
 }
 function resume(){s=get('round');s.historyStart??=s.n;next()}
 function save(){put('round',s)}
 function pause(){
  if(!s||s.saving||reviewDialog||ink?.active()||ink?.dirty()&&!locked&&!confirm('退出会清空本题笔迹。继续吗？'))return
- if(!locked&&started){s.elapsed=performance.now()-started;if(s.mode==='time')s.left=Math.max(0,s.left-s.elapsed)}
+ if(!locked&&started){
+ s.elapsed=performance.now()-started
+ if(s.timed){s.left=Math.max(0,s.left-s.elapsed);s.elapsed=0}
+ }
  save();home()
 }
 async function next(){
@@ -139,26 +168,37 @@ async function next(){
  if(!s)return
  if(!speech.configured&&!available.size){home();return alert('请先连接账户并加载发音，再继续听力练习。')}
  }
- if((s.count&&s.n>=s.count)||s.left<=0||!pool(s.mode==='mix'&&s.target>=0?'letter':s.mode).length)return summary()
+ if((s.count&&s.n>=s.count)||(s.timed&&s.left<=0))return summary()
  let mode=s.mode
- if(mode==='mix'&&s.target>=0)mode='letter'
  if(mode==='mix'){
- const voicesReady=speech.configured&&sessionKey()&&navigator.onLine!==false
- const pattern=['letter','join','copy',voicesReady?'hearLetter':'letter',prefs.cy?'toCy':'join','read','copy',voicesReady?'dictate':'flash','letter','sentence']
- mode=pattern[s.n%pattern.length]
+ if(loading&&!speech.configured&&!eligibleModes().length){const round=s;await loading;if(s!==round)return}
+ const allowed=eligibleModes()
+ if(!allowed.length){home();return alert('所选题型暂无可用材料，请检查语音连接或调整训练偏好。')}
+ if(s.current&&(!allowed.includes(s.actual)||!pool(s.actual).some(y=>y.id===s.current))){
+ s.current=null;s.elapsed=0;assisted=s.helped=false
  }
- if(mode==='time')mode='join'
+ const signature=allowed.join(',')
+ if(!s.current){
+ if(!s.bag?.length||signature!==s.signature){
+ s.bag=shuffle(allowed);s.signature=signature
+ }
+ mode=s.bag.pop()
+ }
+ }else if(!pool(mode).length)return summary()
+ // A saved question may predate the stricter distractor rules.
+ if(s.current&&['join','listen','fromCy'].includes(s.actual)&&!hasChoices(records.get(s.current))){
+ s.current=null;s.elapsed=0;assisted=s.helped=false
+ }
  if(s.current){x=records.get(s.current);m=s.actual;reason=s.reason}
  else{
- if(!pool(mode).length)mode=s.mode==='mix'?'join':mode
  ;[x,reason]=selectItem(pool(mode),mode,s)
- m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':'join'):mode
+ m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':hasChoices(x)?'join':'toCy'):mode
  Object.assign(s,{current:x.id,actual:m,reason});save()
  }
- const counter=s.mode==='time'?'<span id="seconds"></span>':(s.n+1)+' / '+(s.count||'∞')
+ const counter=s.timed?'<span id="seconds"></span>':(s.n+1)+' / '+(s.count||'∞')
  page('<header class="exerciseHead"><div>'+btn('暂停','pause()','flat')+previousButton()+'</div><h3>'+names[m]+'</h3><span>'+counter+'</span></header>'+(s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="practiceBody"><div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div><div class="row" id="skip"><div id="guide" class="center"></div>'+btn('跳过','skip()','flat')+'</div></div>','practice')
  root.dataset.mode=m
- if(m==='copy')$('sound').hidden=true
+ if(m==='copy'||silent(m))$('sound').hidden=true
  const task=$('task'),prompt=t=>'<div class="prompt" id="question">'+t+'</div>'
  if(['copy','flash','spell','dictate'].includes(m)){
  task.className='splitTask typing'
@@ -176,7 +216,7 @@ async function next(){
  }else{
  let fs=forms(x.ar)
  const glyph=m==='letter'?(s.pos>=0?fs[s.pos]:shuffle(fs.slice(1))[0]):null
- let q=auditory(m)?'':m==='join'?'<div class="slots" dir="rtl">'+parse(x.ar).map(c=>'<span>'+ar(c)+'</span>').join('')+'</div>':m==='letter'?ar(glyph):m==='fromCy'?x.cy:ar(x.ar)
+ let q=auditory(m)?'':m==='join'?'<div class="slots" dir="rtl">'+splitLetters(x.ar)+'</div>':m==='letter'?ar(glyph):m==='fromCy'?x.cy:ar(x.ar)
  const {options,labels}=choiceSet(x,m,s.pos)
  choiceView={form:fs.indexOf(glyph),options:options.map((y,i)=>({id:y.id,form:m==='hearLetter'?forms(y.ar).indexOf(labels[i]):0}))}
  const instruction={hearLetter:'听发音，选出对应的字母',letter:'选出同一个字母的独立形',join:'从右向左看，选出连写相同的词',listen:'听发音，选出对应的词',toCy:'选出对应的西里尔拼写',fromCy:'选出对应的托特文拼写'}
@@ -200,10 +240,11 @@ async function next(){
  if(!task.isConnected)return
  $('question').innerHTML=icon(m==='dictate'?'dictation':'listen')
  frozen(false);if(m==='dictate')$('field').focus({preventScroll:true})
- }else if(m!=='copy')pronounce(x,$('sound'))
+ }else if(m!=='copy'&&!silent(m))pronounce(x,$('sound'))
  started=performance.now()-(s.elapsed||0);s.elapsed=0
- if(s.mode==='time'){
+ if(s.timed){
  started=performance.now()
+ $('seconds').textContent=Math.ceil(s.left/1000)+' 秒'
  clock=setInterval(()=>{if(reviewDialog)return;let ms=s.left-performance.now()+started;$('seconds').textContent=Math.ceil(ms/1000)+' 秒';if(ms<=0)summary()},100)
  }
 }
@@ -211,11 +252,11 @@ function showGuide(){
  if(locked)return
  assisted=true;s.helped=true;save()
  const example=x.type==='letter'?forms(x.ar):parse(x.ar).filter(c=>c!=='.')
- $('guide').innerHTML='<small>从右向左对照 · 本题记作提示练习</small>'+ar(x.ar)+'<div dir="rtl" class="slots">'+example.map(c=>'<span>'+ar(c)+'</span>').join('')+'</div>'
+ $('guide').innerHTML='<small>从右向左对照 · 本题记作提示练习</small>'+ar(x.ar)+'<div dir="rtl" class="slots">'+example.map(c=>c===mark?ar(c):'<span>'+ar(c)+'</span>').join('')+'</div>'
 }
 function frozen(v){if(root.querySelector('.previous'))root.querySelector('.previous').disabled=v;$('task').querySelectorAll('button,input').forEach(el=>el.disabled=v)}
 function hide(){$('question').textContent='凭记忆写出';if($('parts'))$('parts').replaceChildren()}
-function skip(){if(!s||locked||ink?.active()||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false;next()}
+function skip(){if(!s||locked||ink?.active()||ink?.dirty()&&!confirm('跳过将清空本题笔迹。'))return;if(s.timed&&started)s.left-=performance.now()-started;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false;next()}
 function writingActions(){
  return '<small>自评后进入下一题</small><div class="tools">'+btn('需再练 · 下一题','answer(false)')+btn('写对了 · 下一题','answer(true)','primary')+'</div>'
 }
@@ -228,7 +269,7 @@ function reveal(){
 const physical='qwertyuiopasdfghjklzxcvbnm'
 function keyboard(){
  let k=0
- return '<div class="slots" dir="rtl" id="slots"></div><input class="field '+(prefs.live?'':'hiddenText')+'" id="field" maxlength="64" dir="rtl" inputmode="'+(prefs.layout===2?'text':'none')+'" autocapitalize="off" autocomplete="off" spellcheck="false" autocorrect="off" aria-label="输入托特文"><div id="keys">'+(prefs.layout===2?'':(prefs.layout?general:phonetic).map(row=>'<div class="keys">'+[...row].map(c=>{const key=physical[k++]||'';return btn(ar(c)+(prefs.hints?'<small>'+key.toUpperCase()+'</small>':''),"typeKey('"+c+"')")}).join('')+'</div>').join(''))+'<div class="tools">'+btn('清空',"typeKey('*')")+btn('退格',"typeKey('')")+btn('提交','check()','primary')+'</div></div>'
+ return '<div class="slots" dir="rtl" id="slots"></div><input class="field '+(prefs.live?'':'hiddenText')+'" id="field" maxlength="64" dir="rtl" inputmode="'+(prefs.layout===2?'text':'none')+'" autocapitalize="off" autocomplete="off" spellcheck="false" autocorrect="off" aria-label="输入托特文"><div id="keys">'+(prefs.layout===2?'':(prefs.layout?general:phonetic).map(row=>'<div class="keys">'+[...row].map(c=>{const index=k++,key=c===mark?'′':physical[index]||'';return btn(ar(c)+(prefs.hints?'<small>'+key.toUpperCase()+'</small>':''),"typeKey('"+c+"')")}).join('')+'</div>').join(''))+'<div class="tools">'+btn('清空',"typeKey('*')")+btn('退格',"typeKey('')")+btn('提交','check()','primary')+'</div></div>'
 }
 function slots(){
  const a=parse($('field').value),box=$('slots')
@@ -256,6 +297,7 @@ function bindKeys(){
  if(reviewDialog||e.ctrlKey||e.metaKey||e.isComposing||locked)return
  let i=physical.indexOf(e.code.slice(3).toLowerCase())
  if(e.key==='Enter'){e.preventDefault();check()}
+ else if(prefs.layout!==2&&e.code==='Quote'){e.preventDefault();typeKey(mark)}
  else if(prefs.layout!==2&&e.code.startsWith('Key')&&i>=0){e.preventDefault();typeKey((prefs.layout?general:phonetic).join('')[i])}
  }
  f.focus();slots()
@@ -275,7 +317,8 @@ async function answer(ok,hard=false,wrong=null){
  put('seq',e.seq)
  $('guide').replaceChildren();$('skip').style.display='none'
  $('task').querySelectorAll('button,input').forEach(el=>el.disabled=true)
- $('feedback').innerHTML='<div class="feedback '+(ok?'good':'bad')+'">'+(ok?'✓ 正确':'正确答案')+'　'+ar(x.ar)+(m==='toCy'?'　'+x.cy:aux(x))+'</div>'
+ $('feedback').innerHTML='<div class="feedback '+(ok?'good':$('field')?'miss':'bad')+'">'+(ok?'✓ 正确':'正确答案')+'　'+ar(x.ar)+(m==='toCy'?'　'+x.cy:aux(x))+'</div>'
+ if(ok&&prefs.effect)playEffect()
  s.saving=true
  const snapshot=rememberAnswer(e)
  try{
@@ -287,7 +330,7 @@ async function answer(ok,hard=false,wrong=null){
  }catch{s.saving=false;alert('本机保存失败，请检查可用空间。');locked=false;return next()}
  if(!s||s.id!==e.round)return
  s.saving=false
- if(s.mode==='time')s.left-=ms
+ if(s.timed){s.left-=ms;$('seconds').textContent=Math.max(0,Math.ceil(s.left/1000))+' 秒'}
  s.n++;s.last=x.id;s.current=null;s.elapsed=0;s.helped=false
  s.used=[...s.used.filter(id=>id!==x.id),x.id].slice(-100)
  if(!ok&&reason!=='retry')for(const gap of [3,11])s.retry.push({id:x.id,at:s.n+gap})
@@ -296,11 +339,18 @@ async function answer(ok,hard=false,wrong=null){
  sync()
  if(!s||s.id!==e.round)return
  if(['ink','blind'].includes(m)){next();return}
- if(ok&&prefs.auto&&['letter','join','toCy','fromCy','hearLetter','listen'].includes(m)){
+ if(silent(m)){
+ const host=$('sound')
+ host.hidden=false
+ const play=document.createElement('button')
+ play.textContent='播放发音';play.onclick=()=>pronounce(x,host,true)
+ host.replaceChildren(play)
+ }
+ if(ok&&prefs.auto&&['letter','hearLetter','listen'].includes(m)){
  const wait=Number.isFinite(speaker.duration)&&!speaker.paused?(speaker.duration-speaker.currentTime)*1000:0
  timeout=setTimeout(next,Math.max(250,Math.min(2500,wait)))
  }
- else $('feedback').innerHTML+=btn('继续','next()','primary')
+ else $('feedback').innerHTML+=btn('下一题','next()','primary')
  if($('feedback').getBoundingClientRect().bottom>innerHeight)$('feedback').scrollIntoView({block:'nearest'})
 }
 async function summary(){
@@ -308,16 +358,20 @@ async function summary(){
  const id=s.id,total=s.n,first=s.historyStart||0
  put('retry.'+s.mode,s.retry.map(r=>({...r,at:Math.max(0,r.at-s.n)})))
  put('round',null);s=null
- const a=(await transact(store=>store.index('round').getAll(id))).filter(e=>!e.repeat)
+ const all=await transact(store=>store.index('round').getAll(id)),a=all.filter(e=>!e.repeat)
+ const breakdown=[...new Set(all.map(e=>e.mode))].map(k=>{
+ const results=all.filter(e=>e.mode===k)
+ return '<p>'+names[k]+' · '+results.length+' 题 · '+pct(results)+'</p>'
+ }).join('')
  const ms=median(a.filter(e=>e.ok).map(e=>e.ms))
  const pairs={}
  for(const e of a)if(e.wrong){let k=e.item+'/'+e.wrong;pairs[k]=(pairs[k]||0)+1}
- page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i).ar)).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再练薄弱项',"start('weak')",'primary')+nav(0),'summaryPage')
+ page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i).ar)).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(breakdown?'<details><summary>各题型正确率（含复习）</summary>'+breakdown+'</details>':'')+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再练薄弱项',"start('weak')",'primary')+nav(0),'summaryPage')
  if(total>first)root.querySelector('.reviewRound').onclick=()=>openHistory(id,total,first)
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&reviewDialog){reviewDialog.dispatchEvent(new Event('suspend'));return}
- if(document.hidden&&s&&s.mode==='time'&&!locked)pause()
+ if(document.hidden&&s&&s.timed&&!locked)pause()
  else if(!document.hidden){sync();loadAudio()}
  if(document.hidden)speaker.pause()
 })

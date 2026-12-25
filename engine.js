@@ -70,19 +70,31 @@ function selectItem(pool,m,s){
 function choiceSet(x,mode,position=-1){
  const letter=['letter','hearLetter'].includes(mode)
  const pool=letter?letters:words
- const legal=mode==='hearLetter'&&position>=0?pool.filter(y=>forms(y.ar)[position]):pool
- const options=choices(x,legal)
- const labels=options.map(y=>{
- if(mode==='toCy')return y.cy
- if(mode!=='hearLetter')return y.ar
- const variants=forms(y.ar)
- return position>=0?variants[position]:shuffle(variants)[0]
- })
- if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>v.normalize('NFC'))).size!==4)throw Error('无法生成唯一选项')
+ if(mode==='hearLetter'&&position<0)position=shuffle(forms(x.ar).map((_,i)=>i))[0]
+ const legal=mode==='hearLetter'?pool.filter(y=>forms(y.ar)[position]):pool
+ const options=choices(x,legal,mode!=='toCy'&&!letter)
+ const labels=options.map(y=>mode==='toCy'?y.cy:mode==='hearLetter'?forms(y.ar)[position]:y.ar)
+ if(labels.length!==4||labels.some(v=>!v)||new Set(labels.map(v=>parse(v).join(''))).size!==4)throw Error('无法生成唯一选项')
  return {options,labels}
 }
-function choices(x,pool){
- const near=['بپتني','جچح','رز','سش','عف','قكگڭ','وۆۇۋ','ىياە']
- const score=y=>(errors.get(x.id+'/'+y.id)||0)*10+(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?3:0)-Math.abs(cells(x.ar).length-cells(y.ar).length)
- return shuffle([x,...shuffle(pool.filter(y=>y!==x&&y.ar!==x.ar)).sort((a,b)=>score(b)-score(a)).slice(0,3)])
+const neighbors=new Map()
+function closeWords(x){
+ if(!neighbors.has(x)){
+ const list=new Map()
+ for(const y of words){
+ const key=parse(y.ar).join('')
+ if(list.has(key)||Math.abs(key.length-x.ar.length)>2)continue
+ const distance=align(x.ar,key).filter(([a,b])=>a!==b).length
+ if(distance&&distance<=2)list.set(key,{y,distance})
+ }
+ neighbors.set(x,[...list.values()])
+ }
+ return neighbors.get(x)
+}
+const hasChoices=x=>closeWords(x).length>=3
+function choices(x,pool,strict=false){
+ const near=['بپتني','جچح','درز','سش','عف','قكگڭ','وۆۇۋ','ىياە','لما','ەھح']
+ const candidates=strict?closeWords(x):pool.filter(y=>y!==x&&y.ar!==x.ar).map(y=>({y,distance:x.type==='letter'?(near.some(g=>g.includes(x.ar)&&g.includes(y.ar))?0:1):align(x.ar,y.ar).filter(([a,b])=>a!==b).length}))
+ const score=({y,distance})=>distance*10+Math.abs(x.ar.length-y.ar.length)-Math.min(4,errors.get(x.id+'/'+y.id)||0)
+ return shuffle([x,...shuffle(candidates).sort((a,b)=>score(a)-score(b)).slice(0,3).map(c=>c.y)])
 }

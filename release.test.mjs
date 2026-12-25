@@ -6,16 +6,27 @@ import {once} from 'node:events'
 import {service} from './server.mjs'
 
 const read=f=>readFileSync(f,'utf8')
-const {choiceSet,forms,letters,words}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words})')
+const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks,sentences}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks,sentences})')
+for(const [cy,cue] of Object.entries({й:'иии',е:'ееее',у:'ууу',ұ:'ұн'}))assert.equal(letters.find(l=>l.cy===cy).cue,cue)
 for(const x of letters){
  for(let pos=-1;pos<forms(x.ar).length;pos++){
  const {options,labels}=choiceSet(x,'hearLetter',pos)
  assert.equal(new Set(labels).size,4)
  assert(options.includes(x))
+ assert.equal(new Set(options.map((y,i)=>forms(y.ar).indexOf(labels[i]))).size,1)
  labels.forEach((v,i)=>assert(forms(options[i].ar).includes(v)))
  }
 }
+assert.equal(preserveMarks('بۇل ۇي جاڭا.','Бұл үй жаңа.'),'بۇل ٴۇي جاڭا.')
+assert(sentences.some(x=>x.ar.includes(' ٴۇي ')))
+assert.equal(words.filter(hasChoices).length>=50,true)
 for(const x of words){
+ if(hasChoices(x))for(const mode of ['join','listen','fromCy']){
+ const {options,labels}=choiceSet(x,mode)
+ assert.equal(new Set(labels).size,4)
+ assert.equal(options.filter(y=>y===x).length,1)
+ for(const y of options)assert(align(x.ar,y.ar).filter(([a,b])=>a!==b).length<=2)
+ }
  const {options,labels}=choiceSet(x,'toCy',-1)
  assert.equal(labels[options.indexOf(x)],x.cy)
  assert.equal(new Set(labels).size,4)
@@ -38,12 +49,14 @@ try{
  const other=(await (await call('session',master,'POST')).json()).session
  assert.notEqual(session,other)
  const uid=()=>randomBytes(16).toString('hex')
- const event={id:uid(),round:uid(),time:Date.now(),seq:1,device:uid(),item:words[0].id,version:1,skill:'recognition',mode:'toCy',reason:'new',hint:false,hard:false,ok:true,repeat:false,ms:600,layout:0,wrong:null}
+ const event={id:uid(),round:uid(),time:Date.now(),seq:1,device:uid(),item:words.find(x=>x.cy==='тіл').id,version:1,skill:'recognition',mode:'toCy',reason:'new',hint:false,hard:false,ok:true,repeat:false,ms:600,layout:0,wrong:null}
  const sync=(key,events,version=0)=>call('sync',key,'POST',{events,version,cursor:0})
  assert.equal((await sync(session,[event])).status,200)
  assert.equal((await call('speech',session,'PUT',{voice:'kk-KZ-AigulNeural',region:'eastasia',limit:20,key:uid()})).status,200)
  assert.equal((await call('reset',session,'POST',{version:0})).status,409)
- assert.equal((await (await sync(other,[])).json()).events.length,1)
+ const synced=(await (await sync(other,[])).json()).events
+ assert.equal(synced.length,1)
+ assert.equal(words.find(w=>w.id===synced[0].item).ar,'ٴتىل')
  assert.equal((await call('reset',session,'POST',{version:0,confirm:'重置学习进度'})).status,200)
  assert.equal((await sync(other,[event])).status,409)
  assert.deepEqual((await (await sync(other,[],1)).json()).events,[])
@@ -55,8 +68,8 @@ try{
 
 // Feed recorded event shapes into the real ink handler and count drawing operations.
 const win=new EventTarget(),doc=new EventTarget()
-runInNewContext(read('ink.js'),{window:win,document:doc,devicePixelRatio:2,AbortController,
- ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},locked:false,parse:Array.from,toggle:()=>''})
+runInNewContext(read('engine.js')+'\n'+read('ink.js'),{window:win,document:doc,devicePixelRatio:2,AbortController,
+ ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},locked:false,toggle:()=>''})
 for(let page=0;page<50;page++){
  let dots=0,strokes=0
  const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}

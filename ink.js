@@ -12,10 +12,11 @@ window.makeInk=function(host,word,blind){
  for(const el of [base,c]){el.width=Math.round(W*scale);el.height=Math.round(H*scale);el.getContext('2d').setTransform(el.width/W,0,0,el.height/H,0,0)}
  paper.direction='rtl';paper.textAlign='center'
  paper.strokeStyle='#ddd'
- const parts=parse(word),w=680/parts.length
+ const parts=cells(word),right=word.startsWith(mark)?650:700,w=(right-20)/parts.length
+ if(!blind&&right<700){paper.fillStyle='#777';paper.font='72px Tahoma,Arial';paper.fillText(mark,674,100)}
  for(let i=0;i<parts.length;i++){
- paper.strokeRect(700-w*(i+1),8,w,130)
- if(!blind){paper.fillStyle='#ccc';paper.font='55px Tahoma,Arial';paper.fillText(parts[i],700-w*(i+.5),91)}
+ paper.strokeRect(right-w*(i+1),8,w,130)
+ if(!blind){paper.fillStyle='#ccc';paper.font='55px Tahoma,Arial';paper.fillText(parts[i],right-w*(i+.5),91)}
  }
  for(const y of [250,410,570]){
  for(const dy of [-90,-44,0,48]){

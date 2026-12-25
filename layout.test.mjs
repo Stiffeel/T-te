@@ -20,7 +20,7 @@ try{
  await page.waitForSelector('.dashboard')
  page.on('dialog',d=>d.accept())
  const views=['home','alphabet','stats']
- if(width>700)views.push('settings','special','letter','copy','toCy','ink','blind','sentence','time','summary')
+ if(width>700)views.push('settings','special','letter','copy','toCy','ink','blind','sentence','mix','summary')
  for(const view of views){
  await page.evaluate(async key=>{
  window.home()

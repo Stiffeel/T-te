@@ -111,9 +111,10 @@ function spellingDiff(expected,actual){
  const box=document.createElement('div')
  box.dir='rtl';box.className='slots'
  for(const [a,b] of align(expected,actual)){
- const el=document.createElement('span')
- el.className=a===b?'ar':'bad'
- el.textContent=a===b?a:!a?'多 '+b:!b?'漏 '+a:b+' 应为 '+a
+ if(!a)continue
+ const el=document.createElement(a===mark?'em':'span')
+ el.className=a===b?'ar':'ar correction'
+ el.textContent=a
  box.append(el)
  }
  return box

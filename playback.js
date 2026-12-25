@@ -31,7 +31,7 @@ function silence(){
  unblock?.(false);unblock=null;audioEpoch++;speaker.pause();speaker.removeAttribute('src');speaker.load()
 }
 function voicePanel(){
- return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','每题自动发音')+
+ return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','非静音题自动发音')+
  '<small id="voiceInfo" role="status"></small><div id="voiceForm"></div></section>'
 }
 function showConfig(message=''){
@@ -139,7 +139,7 @@ async function pronounce(item,host,force=false,required=false,output=speaker){
  output.src=url
  button.disabled=false
  button.textContent=letter?'播放字母':'播放发音'
- if(letter&&item.cue!==item.cy)text.textContent='辅音带元音示读'
+ if(letter&&item.cue!==item.cy)text.textContent='字母示读'
  let waiting
  if(required)waiting=new Promise(resolve=>{unblock=resolve})
  function complete(ok){if(epoch===audioEpoch&&required){unblock?.(ok);unblock=null}}
@@ -162,4 +162,44 @@ async function pronounce(item,host,force=false,required=false,output=speaker){
  if(host.isConnected){button.remove();text.textContent=e.message==='已达今日语音上限'?e.message:'发音暂不可用'}
  return false
  }
+}
+const effectAudio=new Audio()
+function effectPanel(){
+ return '<h3>答对提示音</h3><small>选择本机短音效，最长 2 秒、最大 256 KB。仅保存在本设备。</small>'+
+ '<label>选择音效<input type="file" id="effectFile" accept="audio/*"></label>'+
+ toggle('effect','答对时播放')+btn('试听','playEffect(true)')+'<small id="effectInfo" role="status"></small>'
+}
+function bindEffect(){
+ const info=$('effectInfo'),field=$('effectFile'),toggleBox=field.closest('.settingsPane').querySelector('input[type=checkbox]')
+ const saved=get('correctClip')
+ toggleBox.disabled=!saved
+ info.textContent=saved?.name||'尚未选择音效'
+ field.onchange=()=>{
+ const file=field.files[0]
+ if(!file)return
+ if(!file.type.startsWith('audio/')||file.size>262144){info.textContent='请选择 256 KB 以内的音频。';return}
+ const reader=new FileReader()
+ reader.onerror=()=>{info.textContent='读取失败，请重试。'}
+ reader.onload=()=>{
+ const probe=new Audio()
+ probe.onerror=()=>{info.textContent='无法播放此文件，请尝试 MP3 或 WAV。'}
+ probe.onloadedmetadata=()=>{
+ if(!(probe.duration>0&&probe.duration<=2)){info.textContent='请选择不超过 2 秒的音效。';return}
+ try{
+ put('correctClip',{name:file.name,src:reader.result})
+ toggleBox.disabled=false;toggleBox.checked=true;setPref('effect',true)
+ info.textContent=file.name
+ }catch{info.textContent='本机存储空间不足。'}
+ }
+ probe.src=reader.result;probe.load()
+ }
+ reader.readAsDataURL(file)
+ }
+}
+async function playEffect(preview=false){
+ const clip=get('correctClip')
+ if(!clip)return
+ if(effectAudio.src!==clip.src)effectAudio.src=clip.src
+ effectAudio.currentTime=0
+ try{await effectAudio.play()}catch{if(preview&&$('effectInfo'))$('effectInfo').textContent='无法播放该音效。'}
 }

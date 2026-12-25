@@ -331,3 +331,21 @@ main>nav button{padding-block:5px}
  .practiceBody{padding-top:4px}
  .choice .grid button{min-height:74px}
 }
+.progressLink{display:flex;align-items:center;gap:6px;color:var(--green);font-size:.9rem}
+.progressLink svg{width:18px}
+.softMark,.slots em.ar{display:inline-block;font-style:normal;min-width:.38em;text-align:center;transform:scale(1.2);transform-origin:center}
+.feedback.miss{background:#f6f5f1}
+.slots .correction{color:#b0202c;border-color:currentColor}
+.trainingPrefs small{margin:8px 0}
+.trainingPrefs input[type=file]{width:65%;font-size:.8rem}
+@media (min-width:760px) and (orientation:landscape){
+ .dashboard .tiles{grid-template-rows:none;grid-auto-rows:1fr}
+ .trainingPrefs label{min-height:44px}
+ .modeList section{margin-bottom:5px}
+ .modeList button{padding:7px 9px}
+}
+@media (max-width:759px),(orientation:portrait){
+ .catalogPage{display:flex;flex-direction:column;height:100dvh}
+ .catalog{flex:1;min-height:0;overflow:auto}
+ .trainingPrefs .settingsPane{margin-bottom:22px}
+}
