@@ -506,6 +506,7 @@ function answerSound(){
 async function summary(){
  stop();locked=true
  const id=s.id,total=s.n,first=s.historyStart||0
+ const {mode,target,pos,count,scope}=s
  put('retry.'+s.mode,s.retry.map(r=>({...r,at:Math.max(0,r.at-s.n)})))
  put('round',null);s=null
  const all=await transact(store=>store.index('round').getAll(id)),a=all.filter(e=>!e.repeat)
@@ -516,7 +517,8 @@ async function summary(){
  const ms=median(a.filter(e=>e.ok).map(e=>e.ms))
  const pairs={}
  for(const e of a)if(e.wrong){let k=e.item+'/'+e.wrong;pairs[k]=(pairs[k]||0)+1}
- page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i)?.ar||'—')).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(breakdown?'<details><summary>各题型正确率（含复习）</summary>'+breakdown+'</details>':'')+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再练薄弱项',"start('weak')",'primary')+nav(0),'summaryPage')
+ page(header('本组完成')+statsRow([[a.length,'首次作答'],[pct(a),'首次正确率'],[ms?(ms/1000).toFixed(1)+'s':'—','正确中位用时']])+'<section><h3>易混淆</h3>'+(Object.entries(pairs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<p>'+k.split('/').map(i=>ar(records.get(i)?.ar||'—')).join(' / ')+'　'+n+' 次</p>').join('')||'数据不足')+'</section>'+(breakdown?'<details><summary>各题型正确率（含复习）</summary>'+breakdown+'</details>':'')+(total>first?btn('回看本组答题','', 'reviewRound'):'')+btn('再来一组','','primary')+nav(0),'summaryPage')
+ root.querySelector('.primary').onclick=()=>start(mode,target,pos,count,scope)
  if(total>first)root.querySelector('.reviewRound').onclick=()=>openHistory(id,total,first)
 }
 document.addEventListener('visibilitychange',()=>{

@@ -315,3 +315,26 @@ await run('answer(true)')
 assert.equal($('sound').querySelector('button').disabled,false)
 run('home()')
 console.log('PASS immediate reveal audio, no replay on rating, paused countdown and advancement only after both events')
+run('prefs.auto=false;prefs.mix=["join","copy"];prefs.seconds=10')
+for(const mode of ['letter','mix']){
+ await run("start('"+mode+"',0,1,2)")
+ const id=run('s.id')
+ for(let i=0;i<2;i++){
+ await run('answer(true)')
+ await run('next()')
+ }
+ const again=document.querySelector('.summaryPage .primary')
+ assert.equal(again.textContent,'再来一组')
+ await again.onclick()
+ assert.notEqual(run('s.id'),id)
+ assert.equal(run('s.mode'),mode)
+ assert(run('s.n===0&&s.target===0&&s.pos===1&&s.count===2'))
+ if(mode==='mix'){
+ assert.equal($('seconds').textContent,'10 秒')
+ assert.equal(run('s.activeModes.join()'),'join,copy')
+ }
+ run('home()')
+}
+run('stats()')
+assert.equal(document.querySelector('.progressPage .primary').textContent,'再练薄弱项')
+console.log('PASS repeat round preserves custom filters, count and timed mix with fresh progress')
