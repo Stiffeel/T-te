@@ -362,7 +362,7 @@ main>nav button{padding-block:5px}
  .catalog{flex:1;min-height:0;overflow:auto}
  .trainingPrefs .settingsPane{margin-bottom:22px}
 }
-#coverage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0 12px;color:var(--green);font-size:.89rem;font-variant-numeric:tabular-nums}
+#coverage{margin:2px 0 12px;color:var(--green);font-size:.89rem;font-variant-numeric:tabular-nums}
 #coverage progress{margin-top:7px;height:7px}
 .meaning{color:#344740;font:500 1rem/1.5 system-ui,sans-serif;direction:ltr}
 #feedback .sound{margin:0;order:1}
@@ -429,11 +429,6 @@ main>nav button{padding-block:5px}
  .draftPage small{font-size:.8rem}
  .draftPage footer button{padding-inline:13px}
 }
-#coverage:has(>div:nth-child(3))>div:last-child{grid-column:1/-1}
-@media(min-width:760px){
- #coverage:has(>div:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
- #coverage:has(>div:nth-child(3))>div:last-child{grid-column:auto}
-}
 .letterPlay{padding:0 3px;border:0;background:transparent}
 .letterFocus .letterPlay{min-width:44px}
 .letterForms .letterPlay{flex:1}
@@ -466,3 +461,20 @@ main>nav button{padding-block:5px}
  #seconds{font-size:1.1rem;min-width:60px;padding-inline:5px}
 }
 @media(max-width:360px){.exerciseHead:has(#seconds) .flat{padding-inline:1px;font-size:.8rem}}
+
+.weakPanel{flex:none;display:block;text-align:left;background:#edf4f0;border:1px solid #d6e5dc;border-radius:14px;color:var(--green);padding:9px 14px;margin-bottom:10px}
+.weakPanel .row>span,.weakPanel small,.weakDetails strong{font-size:.82rem}
+.weakPreview{display:flex;gap:12px;margin-top:3px}
+.weakPreview>span{display:flex;align-items:center;gap:6px;min-width:0}
+.weakPreview small{flex:none;font-size:.74rem}
+.weakPreview .ar{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.35rem}
+.weakDetails[open]{width:92vw;max-height:80dvh;display:flex;flex-direction:column}
+.weakList{overflow:auto;overscroll-behavior:contain;margin-top:12px;overflow-wrap:anywhere}
+.weakList>div{border-top:1px solid var(--line);padding:5px 0 10px}
+.weakList strong{color:var(--green);flex:none;max-width:48%;text-align:right}
+@media(max-height:740px){
+ .progressPage .metrics{gap:7px;margin:8px 0}
+ .progressPage .metric{padding:5px 10px;gap:2px}
+ .progressPage .metric strong{font-size:1.35rem}
+ .progressPage header,.weakPanel{margin-bottom:6px}
+}

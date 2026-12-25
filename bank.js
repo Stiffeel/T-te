@@ -1,6 +1,6 @@
 // Original trial material. Review before publishing. IDs are stable across reordering.
 const records=new Map()
-// Reviewed word-level spellings, including occurrences in sentences.
+// Reviewed word-level spellings.
 const markedWords=new Set(['іні','тіл','сүт','түн','үй','бір','үш'])
 function preserveMarks(text,cy){
  const tokens=cy.toLowerCase().split(/\s+/)
@@ -94,21 +94,7 @@ add('描述',`
 تورت|төрт|四|tört
 بەس|бес|五|bes
 `)
-add('短句',`
-بۇل الما.|Бұл алма.|这是苹果。|Būl alma.
-الما قىزىل.|Алма қызыл.|苹果是红色的。|Alma qyzyl.
-قار اق.|Қар ақ.|雪是白色的。|Qar aq.
-مەكتەپ ۇلكەن.|Мектеп үлкен.|学校很大。|Mektep ülken.
-بۇل مەكتەپ.|Бұл мектеп.|这是学校。|Būl mektep.
-بۇل اتام.|Бұл атам.|这是我爷爷。|Būl atam.
-بۇل انام.|Бұл анам.|这是我妈妈。|Būl anam.
-كۇن جىلى.|Күн жылы.|天气暖和。|Kün jyly.
-بۇل قالام.|Бұл қалам.|这是笔。|Būl qalam.
-بۇل ٴۇي جاڭا.|Бұл үй жаңа.|这房子是新的。|Būl üi jaña.
-قالا ۇلكەن.|Қала үлкен.|城市很大。|Qala ülken.
-بۇل اق ات.|Бұл ақ ат.|这是一匹白马。|Būl aq at.
-`,'sentence')
-const words=[...records.values()].filter(x=>x.type==='word'),sentences=[...records.values()].filter(x=>x.type==='sentence')
+const words=[...records.values()]
 const letters=[...'ابپتجچحدرزسشعفقكگڭلمنھوۇۆۋىەي'].map((ar,i)=>{
  const cy='а б п т ж ч х д р з с ш ғ ф қ к г ң л м н һ о ұ в у ы е й'.split(' ')[i]
  // Teaching syllables only. Keep the written answer and the voice prompt separate.

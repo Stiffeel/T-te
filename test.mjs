@@ -4,14 +4,14 @@ import {runInNewContext} from 'node:vm'
 import {randomBytes} from 'node:crypto'
 import {service} from './server.mjs'
 let code=['bank','engine','general','phonetic'].map(f=>readFileSync(f+'.js','utf8')).join('\n')
-const {words,sentences,letters,parse,cells,align,forms,choices,cards,selectItem,replay,bucket,phonetic,general}=runInNewContext(code+';({words,sentences,letters,parse,cells,align,forms,choices,cards,selectItem,replay,bucket,phonetic,general})')
+const {words,letters,parse,cells,align,forms,choices,cards,selectItem,replay,bucket,phonetic,general}=runInNewContext(code+';({words,letters,parse,cells,align,forms,choices,cards,selectItem,replay,bucket,phonetic,general})')
 assert.equal(cells('قازاق').length,5)
 assert.equal(cells('ٴتىل').length,3)
 assert.equal(cells('كۇن').length,3)
 assert.equal(parse('ٶ').join(''),'ٴو')
 assert.equal(forms('ا').length,2)
 assert.equal(forms('ق').length,4)
-for(const layout of [phonetic,general])for(const w of [...words,...sentences,...letters]){
+for(const layout of [phonetic,general])for(const w of [...words,...letters]){
  for(const c of parse(w.ar))assert(layout.join('').includes(c)||' .'.includes(c),c)
 }
 for(const w of words){
@@ -50,5 +50,5 @@ try{
  assert.equal(result.events.length,2)
  assert.equal((await (await sync(b)).json()).events.length,0)
  assert.equal((await (await sync(a,[],result.cursor)).json()).events.length,0)
- console.log('PASS',words.length,'words',sentences.length,'sentences',letters.length,'letters, 500 selections, concurrent sync, cursor, deduplication and account isolation')
+ console.log('PASS',words.length,'words',letters.length,'letters, 500 selections, concurrent sync, cursor, deduplication and account isolation')
 }finally{server.close()}

@@ -70,7 +70,7 @@ async function sync(){
  if(changed)replay(await transact(s=>s.getAll()))
  statusText=await transact(s=>s.index('pending').count(1))?'有待同步记录':'已同步'
  }catch(e){statusText=e.message||'待同步'}
- finally{busy=false;if(document.getElementById('coverage'))document.getElementById('coverage').innerHTML=coverage();const el=document.getElementById('sync');if(el)el.textContent=statusText}
+ finally{busy=false;refreshProgress();const el=document.getElementById('sync');if(el)el.textContent=statusText}
 }
 addEventListener('online',sync)
 setInterval(()=>{if(!document.hidden)sync()},60000)

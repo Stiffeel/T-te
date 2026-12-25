@@ -31,7 +31,7 @@ function installLibrary(data){
  if(enabled.has(w.id))words.push(w)
  }
  resetChoices()
- if($('coverage'))$('coverage').innerHTML=coverage()
+ refreshProgress()
 }
 async function restoreLibrary(){
  if(!privateSession())return

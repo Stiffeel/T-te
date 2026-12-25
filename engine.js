@@ -23,7 +23,7 @@ function shuffle(a){
  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-const skill=m=>({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading',sentence:'reading',transfer:'reading'}[m]||'recognition')
+const skill=m=>({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
 const cards=new Map(),encountered=new Set(),seen=new Set(),recent=[],errors=new Map()
 const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
@@ -33,6 +33,7 @@ function replay(events){
 }
 function appendEvents(events){
  for(const e of events){
+ if(e.item.startsWith('sentence-'))continue
  encountered.add(e.item)
  if(e.skill==='exposure')continue
  const k=e.item+'/'+e.skill

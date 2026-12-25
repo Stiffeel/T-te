@@ -31,7 +31,7 @@ function silence(){
  unblock?.(false);unblock=null;audioEpoch++;speaker.onended=null;speaker.pause();speaker.removeAttribute('src');speaker.load()
 }
 function voicePanel(){
- return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','练习中非静音题自动发音')+toggle('answerAudio','显示答案时自动朗读词句')+
+ return '<section id="speechPanel"><h3>Azure 语音</h3>'+toggle('autoplay','练习中非静音题自动发音')+toggle('answerAudio','显示答案时自动朗读单词')+
  '<small id="voiceInfo" role="status"></small><div id="voiceForm"></div></section>'
 }
 function showConfig(message=''){

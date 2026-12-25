@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {service} from './server.mjs'
 
 const read=f=>readFileSync(f,'utf8')
-const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks,sentences}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks,sentences})')
+const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks})')
 for(const [cy,cue] of Object.entries({й:'иии',е:'ееее',у:'ууу',ұ:'ұн'}))assert.equal(letters.find(l=>l.cy===cy).cue,cue)
 for(const x of letters){
  for(let pos=-1;pos<forms(x.ar).length;pos++){
@@ -18,7 +18,7 @@ for(const x of letters){
  }
 }
 assert.equal(preserveMarks('بۇل ۇي جاڭا.','Бұл үй жаңа.'),'بۇل ٴۇي جاڭا.')
-assert(sentences.some(x=>x.ar.includes(' ٴۇي ')))
+assert(words.every(x=>x.type==='word'&&!x.ar.includes(' ')))
 assert.equal(words.filter(hasChoices).length>=50,true)
 for(const x of words){
  if(hasChoices(x))for(const mode of ['join','listen','fromCy']){
@@ -75,9 +75,10 @@ try{
  const synced=(await (await sync(other,[])).json()).events
  assert.equal(synced.length,1)
  assert.equal(words.find(w=>w.id===synced[0].item).ar,'ٴتىل')
- const exposure={...event,id:uid(),round:uid(),item:sentences[0].id,seq:2,skill:'exposure',reason:'shown',hint:true,repeat:true,ok:false,ms:0}
- assert.equal((await sync(session,[exposure])).status,200)
+ const exposure={...event,id:uid(),round:uid(),item:words[0].id,seq:2,skill:'exposure',reason:'shown',hint:true,repeat:true,ok:false,ms:0}
+ assert.equal((await sync(session,[{...event,id:uid(),item:'sentence-old'},exposure])).status,200)
  const full=(await (await sync(other,[])).json()).events
+ assert.equal(full.length,2)
  const state=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';replay(events);({encountered,seen,recent,cards})',{events:full})
  assert.equal(state.encountered.size,2)
  assert(state.encountered.has(exposure.item))

@@ -47,13 +47,16 @@ function home(){
  stop();s=null
  const saved=get('round'),cs=[...cards.values()],today=recent.filter(e=>!e.hint&&new Date(e.time).toDateString()===new Date().toDateString()&&e.skill==='recognition'&&!e.repeat)
  page('<header><h1>Töte</h1>'+btn(icon('stats')+'查看进度','stats()','flat progressLink')+'</header><small>今日学习</small>'+
- statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?cs.filter(c=>c.weak).length:'—','薄弱项目'],[pct(today),'识别准确率']])+
+ statsRow([[cs.length?cs.filter(c=>c.due<=Date.now()).length:'—','待复习'],[cs.length?weakItems().length:'—','薄弱项目'],[pct(today),'识别准确率']])+
  adaptiveCard(saved)+'<div class="tiles">'+
  prefs.pins.map(k=>btn(icon(tile[k]?.[0]||'book')+'<h3>'+names[k]+'</h3><small>'+(tile[k]?.[1]||'专项训练')+'</small>',"start('"+k+"')")).join('')+'</div>'+nav(0),'dashboard')
 }
 // Replace discontinued vocabulary questions in saved sessions without losing results.
 const previous=get('round')
-if(previous){
+const retiredMode=k=>k==='sentence'||k==='transfer'
+if(retiredMode(previous?.mode))put('round',null)
+else if(previous){
+ if(retiredMode(previous.actual)||previous.current?.startsWith('sentence-'))Object.assign(previous,{current:null,actual:null,elapsed:0,helped:false})
  if(previous.mode==='time')previous.mode='mix'
  if(previous.mode==='mix'&&!previous.limit){if(previous.timed)previous.count=prefs.count;delete previous.left;previous.elapsed=0}
  for(const k of ['mode','actual'])if(previous[k]==='meaning')previous[k]='join'
@@ -62,7 +65,7 @@ if(previous){
 const counts=[[10,'10 题'],[30,'30 题'],[60,'60 题'],[0,'无限']]
 function settings(){
  page(header('设置')+'<div class="preferences"><div class="settingsPane"><h3>练习与输入</h3><div class="settingLinks">'+btn(icon('book')+'我的词表','openLibrary()')+btn('首页、题型与答对音效','trainingSettings()')+'</div>'+toggle('cy','西里尔文')+toggle('la','2021 拉丁转写')+toggle('auto','选择正确后自动继续')+toggle('live','显示实时连写')+toggle('hints','英文键位提示')+toggle('pen','仅触控笔落墨')+select('count','每组题数',counts,prefs.count)+select('layout','输入方式',[[0,'拼音对照'],[1,'通用布局'],[2,'系统输入法']],prefs.layout)+
- '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.7</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
+ '</div><div class="settingsPane">'+accountPanel()+'<section>'+btn('重置学习进度','resetDialog()','bad')+'</section><small>Töte 1.8</small></div><div class="settingsPane">'+voicePanel()+'</div></div>'+nav(3),'settingsPage')
  showAccount();showConfig()
  for(const k of ['layout','count'])$(k).onchange=e=>setPref(k,+e.target.value)
 }
@@ -99,23 +102,26 @@ function alphabet(i=0,play=false){
  if(play)pronounce(l,$('sound'),true)
 }
 const auditory=mode=>['listen','dictate','hearLetter'].includes(mode)
-const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',sentence:'短句阅读',transfer:'新句测试',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项'}
+const names={dictate:'听音拼写',hearLetter:'听音选字母',listen:'听音选词',mix:'自适应训练',letter:'字母识别',join:'拆字选连写',copy:'看词拼写',flash:'闪现默打',read:'整词直读',ink:'临摹手写',blind:'观察后默写',toCy:'托特文选西里尔文',fromCy:'西里尔文选托特文',spell:'西里尔文默写',weak:'薄弱项'}
 const groups=[
  ['听音训练',['dictate','hearLetter','listen']],
  ['看词与字形',['copy','letter','join','flash']],
  ['文字转换',['toCy','fromCy','spell']],
- ['手写与阅读',['ink','blind','read','sentence','transfer']],
+ ['手写与阅读',['ink','blind','read']],
  ['综合训练',['mix','weak']]]
 const tile={
  letter:['letter','辨认连接形'],hearLetter:['listen','独立形和连接形'],copy:['keyboard','看连写词 · 无声'],dictate:['dictation','只听发音写单词'],
- toCy:['book','看词四选一'],ink:['pen','对照字形临摹'],sentence:['read','连贯朗读'],fromCy:['book','看词四选一'],
+ toCy:['book','看词四选一'],ink:['pen','对照字形临摹'],fromCy:['book','看词四选一'],
  listen:['listen','只听发音选词'],spell:['keyboard','输入托特文'],blind:['pen','凭记忆手写'],join:['letter','辨认完整词形'],
- read:['read','朗读后自评'],flash:['keyboard','凭记忆输入'],transfer:['book','未见过的句子'],weak:['review','重练易错项']
+ read:['read','朗读后自评'],flash:['keyboard','凭记忆输入'],weak:['review','重练易错项']
 }
-const mixTypes=Object.keys(tile).filter(k=>!['weak','transfer'].includes(k))
+const mixTypes=Object.keys(tile).filter(k=>k!=='weak')
 const defaultPins=['toCy','fromCy','listen','flash','spell','blind','dictate','read']
-if(!prefs.pins||(!prefs.customPins&&prefs.pins.join()===Object.keys(tile).slice(0,8).join()))prefs.pins=defaultPins.slice()
-prefs.mix??=['letter','join','copy','hearLetter','read','dictate','flash','sentence',...(prefs.cy?['toCy']:[])]
+if(!prefs.pins||(!prefs.customPins&&prefs.pins.join()==='letter,hearLetter,copy,dictate,toCy,ink,sentence,fromCy'))prefs.pins=defaultPins.slice()
+prefs.pins=prefs.pins.filter(k=>Object.hasOwn(tile,k))
+if(!prefs.pins.length)prefs.pins=defaultPins.slice()
+prefs.mix=prefs.mix?.filter(k=>mixTypes.includes(k))
+if(!prefs.mix?.length)prefs.mix=['letter','join','copy','hearLetter','read','dictate','flash',...(prefs.cy?['toCy']:[])]
 if(!Number.isFinite(prefs.seconds)||prefs.seconds<=0)prefs.seconds=20
 prefs.answerAudio??=true
 function trainingSettings(){
@@ -147,30 +153,72 @@ function special(){
  '<small>看词拼写答题前静音。听音拼写只播放单词，提交后显示拼写。</small></aside></div>'+nav(1),'catalogPage')
 }
 const meaning=item=>item.type==='letter'?'':'<div class="meaning">'+item.zh+'</div>'
+const skillTitles={recognition:'识别',recall:'独立再现',copy:'看词拼写',reading:'阅读自评',trace:'临摹自评',handwriting:'手写回忆'}
 function coverage(){
- const personal=[...new Set(library.members.map(t=>t.word))].map(id=>records.get(id)).filter(Boolean)
- return [[coreWords,'词'],[sentences,'句'],...(personal.length?[[personal,'个人词表']]:[])].map(([list,label])=>{
- const n=list.filter(y=>encountered.has(y.id)).length
- const percent=list.length?Math.round(n/list.length*1000)/10:0
- return '<div><div class="row"><span>已见'+label+' '+n+' / '+list.length+'</span><strong>'+percent+'%</strong></div><progress aria-label="'+label+'库覆盖率" value="'+n+'" max="'+list.length+'"></progress></div>'
+ const ids=new Set(coreWords.map(w=>w.id))
+ for(const {word} of library.members)if(records.get(word)?.type==='word')ids.add(word)
+ let n=0
+ for(const id of ids)if(encountered.has(id))n++
+ return '<div class="row"><span>已见词 '+n+' / '+ids.size+'</span><strong>'+Math.round(n/ids.size*1000)/10+'%</strong></div><progress aria-label="词库覆盖率" value="'+n+'" max="'+ids.size+'"></progress>'
+}
+function weakItems(){
+ const active=new Set([...letters,...words]),byItem=new Map()
+ for(const [key,c] of cards){
+ if(!c.weak)continue
+ const cut=key.lastIndexOf('/'),item=records.get(key.slice(0,cut))
+ if(!active.has(item))continue
+ if(!byItem.has(item))byItem.set(item,{item,skills:[],due:c.due})
+ const entry=byItem.get(item)
+ entry.skills.push(key.slice(cut+1))
+ entry.due=Math.min(entry.due,c.due)
+ }
+ for(const {item,skills} of byItem.values())skills.sort((a,b)=>cards.get(item.id+'/'+a).due-cards.get(item.id+'/'+b).due)
+ return [...byItem.values()].sort((a,b)=>a.due-b.due)
+}
+function weakMode(item){
+ if(item.type==='letter')return 'letter'
+ const [key]=weakItems().find(w=>w.item===item).skills
+ return ({recall:'spell',reading:'read',handwriting:'blind'})[key]||(hasChoices(item)?'join':'toCy')
+}
+function weakPanel(){
+ const list=weakItems()
+ if(!list.length)return '<div class="weakPanel"><strong>薄弱项</strong><small>暂无需要加强的字母或单词</small></div>'
+ const preview=list.slice(0,3).map(({item,skills})=>'<span>'+ar(item.ar)+'<small>'+skillTitles[skills[0]]+'</small></span>').join('')
+ return btn('<span class="row"><strong>薄弱项 · '+list.length+'</strong><span>查看全部 ›</span></span><span class="weakPreview">'+preview+'</span>','showWeakItems()','weakPanel')
+}
+function showWeakItems(){
+ const dialog=document.createElement('dialog')
+ dialog.className='weakDetails'
+ dialog.setAttribute('aria-label','全部薄弱项')
+ dialog.innerHTML='<div class="row"><h2>薄弱项</h2>'+btn('关闭','this.closest(\'dialog\').close()','flat')+'</div><small>按复习时间排列，包含答错或标记为困难的项目。</small><div class="weakList">'+weakItems().map(({item,skills})=>
+ '<div><div class="row">'+ar(item.ar)+'<strong>'+skills.map(k=>skillTitles[k]).join(' · ')+'</strong></div><small>'+escapeHTML(item.cy)+(item.zh?' · '+escapeHTML(item.zh):'')+'</small></div>').join('')+'</div>'
+ dialog.onclose=()=>dialog.remove()
+ root.appendChild(dialog)
+ dialog.showModal()
+}
+function progressContent(){
+ const results=Object.entries(skillTitles).map(([k,title])=>{
+ const a=recent.filter(e=>e.skill===k&&!e.repeat),ms=median(a.filter(e=>e.ok).map(e=>e.ms))
+ return '<div class="metric"><div><h3>'+title+'</h3><small>'+(a.length?a.length+' 题 · '+(ms?'中位 '+(ms/1000).toFixed(1)+' 秒':'暂无正确记录'):'数据不足')+'</small></div><strong>'+pct(a)+'</strong></div>'
  }).join('')
+ return '<div id="coverage">'+coverage()+'</div>'+weakPanel()+'<small>最近 '+recent.length+' 次作答 · '+statusText+'</small><div class="metrics">'+results+'</div>'+
+ btn('再练薄弱项',"start('weak')",'primary')
 }
 function stats(){
- const skills=['recognition','recall','copy','reading','trace','handwriting']
- const titles=['识别','独立再现','看词拼写','阅读自评','临摹自评','手写回忆']
- const results=skills.map((k,i)=>{
- const a=recent.filter(e=>e.skill===k&&!e.repeat),ms=median(a.filter(e=>e.ok).map(e=>e.ms))
- return '<div class="metric"><div><h3>'+titles[i]+'</h3><small>'+(a.length?a.length+' 题 · '+(ms?'中位 '+(ms/1000).toFixed(1)+' 秒':'暂无正确记录'):'数据不足')+'</small></div><strong>'+pct(a)+'</strong></div>'
- }).join('')
- page(header('学习进度')+'<div id="coverage">'+coverage()+'</div><small>最近 '+recent.length+' 次作答 · '+statusText+'</small><div class="metrics">'+results+'</div>'+
- btn('再练薄弱项',"start('weak')",'primary')+nav(-1),'progressPage')
+ page(header('学习进度')+progressContent()+nav(-1),'progressPage')
+}
+function refreshProgress(){
+ if(!$('coverage'))return
+ const dialog=root.querySelector('.weakDetails')
+ if(dialog){dialog.onclose=()=>{dialog.remove();refreshProgress()};return}
+ stats()
 }
 const silent=m=>['copy','toCy','fromCy','spell','read','join'].includes(m)||(!prefs.autoplay&&!auditory(m)&&m!=='letter')
 const splitLetters=text=>parse(text).map(c=>c===mark?ar(c):'<span>'+ar(c)+'</span>').join('')
 function pool(mode){
- let a=mode==='letter'?letters:mode==='sentence'?sentences.filter((y,i)=>i<10||seen.has(y.id)):mode==='transfer'?sentences.slice(10).filter(y=>!seen.has(y.id)):words
+ let a=mode==='letter'?letters:words
  if(auditory(mode))a=(mode==='hearLetter'?letters:words).filter(y=>navigator.onLine===false?clips.has(y.id):speech.configured||available.has(y.id))
- if(mode==='weak')a=[...letters,...sentences,...words].filter(y=>[...cards].some(([k,c])=>k.startsWith(y.id+'/')&&c.weak))
+ if(mode==='weak')a=weakItems().map(entry=>entry.item)
  if(s.scope){
  const ids=chapterIds(s.scope)
  a=a.filter(y=>ids.has(y.id))
@@ -263,7 +311,7 @@ async function next(){
  if(s.current){x=records.get(s.current);m=s.actual;reason=s.reason}
  else{
  ;[x,reason]=selectItem(pool(mode),mode,s)
- m=mode==='weak'?(x.type==='letter'?'letter':x.type==='sentence'?'sentence':hasChoices(x)?'join':'toCy'):mode
+ m=mode==='weak'?weakMode(x):mode
  Object.assign(s,{current:x.id,actual:m,reason});save()
  }
  const position=(s.n+1)+' / '+(s.count||'∞')
@@ -281,7 +329,7 @@ async function next(){
  task.innerHTML='<div class="stimulus">'+prompt(m==='dictate'?'听音拼写':m==='spell'?x.cy:ar(x.ar))+'<small>'+(m==='copy'?'从右向左，按原词拼写':m==='dictate'?'只听发音，输入完整单词':'输入托特文')+'</small></div><div class="answerPane">'+keyboard()+'</div>'
  bindKeys()
  if(m==='flash'){frozen(true);timeout=setTimeout(()=>{hide();frozen(false);beginAnswer();$('field').focus()},1350)}
- }else if(['read','sentence','transfer'].includes(m)){
+ }else if(m==='read'){
  task.innerHTML=prompt(ar(x.ar))+btn('轻触核对','reveal()','primary')
  }else if(['ink','blind'].includes(m)){
  if(!window.makeInk)await new Promise((ok,fail)=>{let script=document.createElement('script');script.src='ink.js';script.onload=ok;script.onerror=fail;document.head.append(script)})
@@ -305,7 +353,7 @@ async function next(){
  }
  if(task.classList.contains('splitTask'))task.querySelector('.stimulus').append($('sound'))
  if($('paper'))task.querySelector('.reference').append($('sound'))
- if(!auditory(m)&&!['blind','transfer','ink'].includes(m)){
+ if(!auditory(m)&&!['blind','ink'].includes(m)){
  $('guide').innerHTML=btn('看字形提示','showGuide()','flat')
  }
  if(auditory(m)){
@@ -509,7 +557,7 @@ async function summary(){
  const {mode,target,pos,count,scope}=s
  put('retry.'+s.mode,s.retry.map(r=>({...r,at:Math.max(0,r.at-s.n)})))
  put('round',null);s=null
- const all=await transact(store=>store.index('round').getAll(id)),a=all.filter(e=>!e.repeat)
+ const all=(await transact(store=>store.index('round').getAll(id))).filter(e=>!e.item.startsWith('sentence-')),a=all.filter(e=>!e.repeat)
  const breakdown=[...new Set(all.map(e=>e.mode))].map(k=>{
  const results=all.filter(e=>e.mode===k)
  return '<p>'+names[k]+' · '+results.length+' 题 · '+pct(results)+'</p>'

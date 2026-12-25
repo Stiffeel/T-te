@@ -85,11 +85,11 @@ function clean(e,account){
  const {cursor,events,version=0}=JSON.parse(body)
  if(version!==revision(account))return reply(409,{version:revision(account),account})
  if(!Number.isSafeInteger(cursor)||cursor<0||!Array.isArray(events)||events.length>50)throw Error()
- const rows=events.map(e=>clean(e,account))
+ const rows=events.filter(e=>!String(e?.item).startsWith('sentence-')).map(e=>clean(e,account))
  if(rows.length)atomic(()=>{for(const row of rows)insert.run(account,row.id,JSON.stringify(row))})
  const page=pull.all(account,cursor),more=page.length>100
  if(more)page.pop()
- return reply(200,{account,libraryVersion:library.version(account),cursor:page.at(-1)?.cursor??cursor,more,events:page.map(r=>JSON.parse(r.payload))})
+ return reply(200,{account,libraryVersion:library.version(account),cursor:page.at(-1)?.cursor??cursor,more,events:page.map(r=>JSON.parse(r.payload)).filter(e=>!e.item.startsWith('sentence-'))})
  }catch{return reply(400)}
  }
 }
