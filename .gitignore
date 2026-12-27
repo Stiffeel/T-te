@@ -5,9 +5,9 @@ node_modules/
 *.local
 audio/
 参考*
-# Keep Markdown documents local
 *.[mM][dD]
 *.[mM][aA][rR][kK][dD][oO][wW][nN]
+!/README.md
 .edge/
 .wrangler/
 dist/
