@@ -451,6 +451,12 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
 
 // Exercise the real writing controller with a recording canvas.
 {
+ function checkWritingSkip(){
+ assert.equal(document.querySelector('.exerciseHead>div').children[0].textContent,'暂停')
+ assert.equal(document.querySelector('.exerciseHead>div').children[1].textContent,'跳过')
+ assert.equal(document.querySelectorAll('button[onclick="skip()"]').length,1)
+ assert.equal(document.querySelector('.practiceBody #skip'),null)
+ }
  const drawn=[],boxes=[]
  Object.assign(ctx,{devicePixelRatio:2,AbortController,ResizeObserver:class{observe(){}disconnect(){}}})
  ctx.window.addEventListener=()=>{}
@@ -474,6 +480,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  const round=run('s.id')
  await run('finishTrace()')
  assert.equal(run('s.n'),1)
+ checkWritingSkip()
  assert.equal($('writeActions').textContent,'完成本组')
  run('reviewPrevious()')
  await until(()=>document.querySelector('.past'))
@@ -482,7 +489,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  run('reviewDialog.close()')
  await run('finishTrace()')
  assert.match($('app').textContent,/临摹完成 · 2 题/)
- assert.doesNotMatch($('app').textContent,/正确率|自评/)
+ assert.doesNotMatch($('app').textContent,/正确率|自评|不计|不影响/)
  assert(run('!recent.length&&!cards.size&&!mastery.size'))
  assert.equal((await run("transact(store=>store.index('round').getAll('"+round+"'))")).length,0)
  drawn.length=boxes.length=0
@@ -498,7 +505,18 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  run('reveal()')
  assert.equal($('question').querySelector('.ar').textContent,run('x.ar'))
  assert.match($('writeActions').textContent,/需再练写对了/)
+ checkWritingSkip()
+ const surface=$('paper').querySelectorAll('canvas')[1]
+ surface.getBoundingClientRect=()=>({left:0,top:0,width:720,height:682})
+ const pen={pointerId:1,pointerType:'pen',clientX:120,clientY:130,timeStamp:1,pressure:.5,preventDefault(){}}
+ surface.onpointerdown(pen)
+ assert(run('ink.active()&&ink.dirty()'))
+ run('ink.finishStroke()')
  await run('answer(false)')
+ assert($('paper').inert)
+ assert.equal($('skip').style.display,'none')
+ surface.onpointerdown(pen)
+ assert(!run('ink.active()'))
  assert.equal(run('recent.at(-1).skill'),'inkListen')
  assert.equal(run('weakMode(x)'),'inkListen')
  assert.equal(run('mastery.size'),0)
@@ -507,6 +525,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  await until(()=>document.querySelector('.past'))
  assert.match(document.querySelector('.past').textContent,/你的自评 · 需再练/)
  run("reviewDialog.close();home();start('blind')")
+ checkWritingSkip()
  assert($('parts')&&$('paper').inert)
  run('home()')
  console.log('PASS ungraded tracing, audio-only handwriting, self-rating, review, and exclusion from mixed settings and resumed rounds')

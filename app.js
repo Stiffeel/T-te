@@ -403,7 +403,10 @@ async function next(){
  const mixInfo=s.timed?'<small>混合 '+s.activeModes.length+' 种 · '+position+'</small>':''
  const excluded=s.timed?prefs.mix.filter(k=>!s.activeModes.includes(k)):[]
  const warning=excluded.length?'<small class="mixWarning">暂不可用 · '+excluded.map(k=>names[k]).join('、')+'</small>':''
- page('<header class="exerciseHead"><div>'+btn('暂停','pause()','flat')+previousButton()+'</div><h3>'+mixInfo+names[m]+'</h3><span>'+counter+'</span>'+(s.timed?'<progress id="timeBar" aria-label="本题剩余时间" max="'+s.limit+'"></progress>':'')+'</header>'+warning+(!s.timed&&s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="practiceBody"><div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div><div class="row" id="skip"><div id="guide" class="center"></div>'+btn('跳过','skip()','flat')+'</div></div>','practice')
+ const writing=isWriting(m)
+ const skipButton=btn('跳过','skip()','flat')
+ const skipRow=writing?'':'<div class="row" id="skip"><div id="guide" class="center"></div>'+skipButton+'</div>'
+ page('<header class="exerciseHead"><div>'+btn('暂停','pause()','flat')+(writing?'<span id="skip">'+skipButton+'</span>':'')+previousButton()+'</div><h3>'+mixInfo+names[m]+'</h3><span>'+counter+'</span>'+(s.timed?'<progress id="timeBar" aria-label="本题剩余时间" max="'+s.limit+'"></progress>':'')+'</header>'+warning+(!s.timed&&s.count?'<progress max="'+s.count+'" value="'+s.n+'"></progress>':'')+'<div class="practiceBody"><div class="sound" id="sound"></div><div id="task"></div><div id="feedback" aria-live="polite"></div>'+skipRow+'</div>','practice')
  root.dataset.mode=m
  if(s.timed)paintTimer(s.limit-(s.elapsed||0))
  if(silent(m))$('sound').hidden=true
@@ -538,10 +541,14 @@ function reveal(){
  revealedMs=elapsed
  clearTimeout(timeout);clearInterval(clock)
  if(s.timed)paintTimer(s.limit-elapsed)
- $('guide').replaceChildren()
+ $('guide')?.replaceChildren()
  answerSound()
  $('question').innerHTML=ar(x.ar)+aux(x)+meaning(x)+'<div dir="rtl" class="slots">'+parse(x.ar).map(ar).join(' ')+'</div>'
- if($('writeActions')){$('paper').inert=true;$('writeActions').innerHTML=writingActions();return}
+ if($('writeActions')){
+ if(m!=='inkListen')$('paper').inert=true
+ $('writeActions').innerHTML=writingActions()
+ return
+ }
  $('task').querySelector('.primary').outerHTML='<div class="tools">'+btn('直接读出','answer(true)')+btn('拼读后读出','answer(true,true)')+btn('没读出','answer(false)')+'</div><small>自评结果</small>'
 }
 const physical='qwertyuiopasdfghjklzxcvbnm'
@@ -606,7 +613,7 @@ async function answer(ok,hard=false,wrong=null){
  if(s.timed)paintTimer(s.limit-ms)
  const e={id:uid(),device,seq:get('seq',0)+1,time:Date.now(),item:x.id,version:1,mode:m,skill:skill(m),round:s.id,reason:expired?'timeout':reason,repeat:s.used.includes(x.id),hint:assisted||m==='copy',layout:prefs.layout,ok,hard,wrong,ms}
  put('seq',e.seq)
- $('guide').replaceChildren();$('skip').style.display='none'
+ $('guide')?.replaceChildren();$('skip').style.display='none'
  // Keep replay controls usable when the writing or choice task is locked.
  if(x.type!=='letter')$('task').before($('sound'))
  $('task').querySelectorAll('button,input').forEach(el=>el.disabled=true)
@@ -670,7 +677,7 @@ async function summary(){
  put('retry.'+s.mode,s.retry.map(r=>({...r,at:Math.max(0,r.at-s.n)})))
  put('round',null);s=null
  if(mode==='ink'){
- page(header('本组完成')+'<section class="center"><h2>临摹完成 · '+total+' 题</h2><small>临摹不计分，不影响记忆进度。</small></section>'+(total>first?btn('回看本组范字','','reviewRound'):'')+btn('再来一组','','primary')+nav(0),'summaryPage')
+ page(header('本组完成')+'<section class="center"><h2>临摹完成 · '+total+' 题</h2></section>'+(total>first?btn('回看本组范字','','reviewRound'):'')+btn('再来一组','','primary')+nav(0),'summaryPage')
  }else{
  const all=(await transact(store=>store.index('round').getAll(id))).filter(e=>!e.item.startsWith('sentence-')),a=all.filter(e=>!e.repeat)
  const breakdown=[...new Set(all.map(e=>e.mode))].map(k=>{
