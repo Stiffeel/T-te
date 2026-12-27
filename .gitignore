@@ -5,7 +5,9 @@ node_modules/
 *.local
 audio/
 参考*
-Tote-Codex.md
+# Keep Markdown documents local
+*.[mM][dD]
+*.[mM][aA][rR][kK][dD][oO][wW][nN]
 .edge/
 .wrangler/
 dist/
