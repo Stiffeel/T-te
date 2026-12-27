@@ -1,6 +1,7 @@
 // A read-only local history. Snapshots never enter the sync payload or include ink.
 let choiceView=null,reviewDialog=null
 function rememberAnswer(e){
+ if(!e)return {item:x.id,mode:'ink',typed:null,ok:null}
  const typed=$('field')
  return {item:x.id,mode:m,expired:e.reason==='timeout',ok:e.ok,hard:e.hard,wrong:e.wrong,
   typed:typed?typed.value:null,choice:choiceView}
@@ -50,7 +51,8 @@ function openHistory(round,total,first=0){
  const {mode,choice,typed,ok}=entry
  const content=document.createElement('section')
  content.className='past'
- content.innerHTML='<header><small>第 '+index+' 题 · '+names[mode]+'</small><strong class="'+(ok?'yes':'no')+'">'+(ok?'✓ 正确':entry.expired?'超时':'× 错误')+'</strong></header>'
+ const trace=mode==='ink'&&ok===null
+ content.innerHTML='<header><small>第 '+index+' 题 · '+names[mode]+'</small>'+(trace?'<strong>临摹 · 不计分</strong>':'<strong class="'+(ok?'yes':'no')+'">'+(ok?'✓ 正确':entry.expired?'超时':'× 错误')+'</strong>')+'</header>'
  if(choice){
  const prompt=document.createElement('div')
  prompt.className='prompt'
@@ -77,12 +79,12 @@ function openHistory(round,total,first=0){
  response.className='ar';response.dir='rtl';response.textContent=typed||'未输入'
  content.append(response)
  if(!ok)content.append(spellingDiff(item.ar,typed))
- }else if(!entry.expired){
- const written=['ink','blind'].includes(mode)
+ }else if(!trace&&!entry.expired){
+ const written=isWriting(mode)
  content.insertAdjacentHTML('beforeend','<small>你的自评 · '+(written?(ok?'写对了':'需再练'):(ok?(entry.hard?'拼读后读出':'直接读出'):'没读出'))+'</small>')
  }
  if(!choice||auditory(mode)||mode==='letter'){
- content.insertAdjacentHTML('beforeend','<div class="pastKey"><small>正确答案</small>'+ar(item.ar)+aux(item)+'</div>')
+ content.insertAdjacentHTML('beforeend','<div class="pastKey"><small>'+(trace?'范字':'正确答案')+'</small>'+ar(item.ar)+aux(item)+'</div>')
  }
  content.insertAdjacentHTML('beforeend',meaning(item))
  if(canHear(item)){

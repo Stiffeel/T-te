@@ -20,7 +20,7 @@ try{
  await page.waitForSelector('.dashboard')
  page.on('dialog',d=>d.accept())
  const views=['home','alphabet','stats']
- if(width>700)views.push('settings','special','letter','copy','toCy','fromZh','toZh','ink','blind','read','mix','summary')
+ if(width>700)views.push('settings','special','letter','copy','toCy','fromZh','toZh','ink','blind','inkListen','read','mix','summary')
  for(const view of views){
  await page.evaluate(async key=>{
  if(key==='stats')window.appendEvents(words.slice(0,4).map((w,i)=>({item:w.id,time:Date.now()+i,skill:'handwriting',ok:false})))
@@ -32,9 +32,12 @@ try{
  await window.start('letter',-1,-1,1)
  await window.answer(false)
  await window.next()
- }else await window.start(key)
+ }else{
+ if(key==='inkListen')await window.loadAudio()
+ await window.start(key)
+ }
  },view)
- if(['ink','blind'].includes(view)){
+ if(['ink','blind','inkListen'].includes(view)){
  await page.waitForSelector('canvas')
  const paper=await page.evaluate(()=>{
  const [a,b]=Array.from(document.querySelectorAll('.inkSurface canvas'),c=>c.getBoundingClientRect())

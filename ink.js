@@ -12,11 +12,16 @@ window.makeInk=function(host,word,blind){
  for(const el of [base,c]){el.width=Math.round(W*scale);el.height=Math.round(H*scale);el.getContext('2d').setTransform(el.width/W,0,0,el.height/H,0,0)}
  paper.direction='rtl';paper.textAlign='center'
  paper.strokeStyle='#ddd'
+ if(word===null){
+ // Dictation must not reveal the length or presence of a soft vowel mark.
+ paper.strokeRect(20,top+8,680,120)
+ }else{
  const parts=cells(word),right=word.startsWith(mark)?650:700,w=(right-20)/parts.length
  if(!blind&&right<700){paper.fillStyle='#777';paper.font='72px Tahoma,Arial';paper.fillText(mark,674,top+100)}
  for(let i=0;i<parts.length;i++){
  paper.strokeRect(right-w*(i+1),top+8,w,120)
  if(!blind){paper.fillStyle='#ccc';paper.font='55px Tahoma,Arial';paper.fillText(parts[i],right-w*(i+.5),top+91)}
+ }
  }
  for(const baseline of [250,410,570]){
  const y=top+baseline

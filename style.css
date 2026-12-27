@@ -55,8 +55,8 @@ progress{width:100%;height:5px;accent-color:var(--green);display:block}
 .keys small{font-size:11px}
 .tools{flex-wrap:wrap;margin:10px 0}
 .tools button{flex:1;padding:8px}
-.practice:is([data-mode="ink"],[data-mode="blind"]),
-.practice:is([data-mode="ink"],[data-mode="blind"]) *{
+.practice:is([data-mode="ink"],[data-mode="blind"],[data-mode="inkListen"]),
+.practice:is([data-mode="ink"],[data-mode="blind"],[data-mode="inkListen"]) *{
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 }
 .inkSurface{position:relative;touch-action:none;isolation:isolate}

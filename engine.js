@@ -27,7 +27,7 @@ function shuffle(a){
 }
 const isMeaning=m=>m==='fromZh'||m==='toZh'
 const separateSkill=m=>isMeaning(m)||m==='toCy'||m==='listen'
-const skill=m=>separateSkill(m)?m:({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',read:'reading'}[m]||'recognition')
+const skill=m=>separateSkill(m)?m:({copy:'copy',flash:'recall',dictate:'recall',spell:'recall',ink:'trace',blind:'handwriting',inkListen:'inkListen',read:'reading'}[m]||'recognition')
 const median=a=>{a.sort((x,y)=>x-y);return a.length?(a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2:null}
 const cards=new Map(),encountered=new Set(),seen=new Set(),recent=[],errors=new Map()
 const fsrsEngine=globalThis.ToteFSRS?.fsrs({request_retention:0.9,enable_fuzz:false})
