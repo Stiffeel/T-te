@@ -508,3 +508,12 @@ main>nav button{padding-block:5px}
 .paper .penPresets{gap:6px}
 .paper .penPresets button{border-radius:11px;font-size:.9rem}
 @media(min-width:760px){.paper .strokeOptions{max-height:calc(100% - 56px)}}
+
+.exerciseHead>span:has(#shareInk),#shareInk{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#shareInk{color:var(--green);justify-content:center}
+#shareInk[hidden]{display:none}
+@media(max-width:600px){#shareInk span{display:none}}
+.inkPreview{width:min(92vw,480px);max-width:92vw;max-height:94dvh;padding:14px 18px}
+.inkPreview img{width:100%;height:auto;max-height:62dvh;object-fit:contain;margin:8px 0;-webkit-touch-callout:default}
+.inkPreview small{margin:4px 0 10px}
+.inkPreview a{flex:1;text-align:center;padding:11px 6px;border:1px solid var(--line);border-radius:24px;color:var(--green);text-decoration:none}

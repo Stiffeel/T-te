@@ -56,6 +56,24 @@ try{
  })
  if(overflow.length)errors.push({view,width,height,overflow})
  await page.screenshot({path:dir+'/'+width+'x'+height+'-'+view+'.png'})
+ if(view==='ink'){
+ await page.evaluate(()=>{
+ const canvas=document.querySelector('.inkSurface canvas:last-child')
+ const rect=canvas.getBoundingClientRect()
+ const pen={pointerId:8,pointerType:'pen',clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,pressure:.7}
+ canvas.dispatchEvent(new PointerEvent('pointerdown',{...pen,buttons:1}))
+ canvas.dispatchEvent(new PointerEvent('pointerup',pen))
+ })
+ await page.click('#shareInk')
+ const image=page.locator('.inkPreview img')
+ await image.waitFor({state:'visible'})
+ assert.deepEqual(await image.evaluate(async img=>{
+ await img.decode()
+ return [img.naturalWidth,img.naturalHeight]
+ }),[1600,1840])
+ await page.screenshot({path:dir+'/'+width+'x'+height+'-share.png'})
+ await page.click('.inkPreview .flat')
+ }
  if(view==='copy'){
  await page.fill('#field','قازاق')
  await page.evaluate(()=>window.check())

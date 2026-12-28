@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),root=$('app')
 const paths={
+ share:'M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3',
  listen:'M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v8H5a2 2 0 0 1-2-2zm18 0h-4v8h2a2 2 0 0 0 2-2z',
  keyboard:'M2 5h20v14H2zM5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M8 16h8',
  dictation:'M3 10v4m4-8v12m4-15v18m4-14v10m4-7v4',
@@ -426,6 +427,12 @@ async function next(){
  const action=m==='ink'?btn(s.count===s.n+1?'完成本组':'下一题','finishTrace()','primary'):btn('核对默写','reveal()','primary')
  task.innerHTML='<section class="writing"><div class="reference">'+reference+'</div><div id="paper"></div><div id="writeActions">'+action+'</div></section>'
  ink=window.makeInk($('paper'),listening?null:x.ar,m!=='ink')
+ const share=document.createElement('button')
+ share.id='shareInk';share.className='flat';share.hidden=m!=='ink'
+ share.setAttribute('aria-label','分享笔迹')
+ share.innerHTML=icon('share')+'<span>分享笔迹</span>'
+ share.onclick=()=>{if(ink&&!ink.active()&&!s.saving&&!share.hidden)ink.share(x.ar)}
+ root.querySelector('.exerciseHead>span').appendChild(share)
  if(m!=='ink')freezeWriting(true)
  if(m==='blind')timeout=setTimeout(()=>{hide();freezeWriting(false);beginAnswer()},1800)
  }else{
@@ -545,6 +552,7 @@ function reveal(){
  answerSound()
  $('question').innerHTML=ar(x.ar)+aux(x)+meaning(x)+'<div dir="rtl" class="slots">'+parse(x.ar).map(ar).join(' ')+'</div>'
  if($('writeActions')){
+ $('shareInk').hidden=false
  if(m!=='inkListen')$('paper').inert=true
  $('writeActions').innerHTML=writingActions()
  return
@@ -632,7 +640,7 @@ async function answer(ok,hard=false,wrong=null){
  else $('feedback').insertAdjacentHTML('beforeend',btn('下一题','next()','primary'))
  if(answerPlayback){
  $('feedback').append(answerPlayback.host)
- answerPlayback.advance=silent(m)||autoListen
+ answerPlayback.advance=!isWriting(m)&&(silent(m)||autoListen)
  if(answerPlayback.finished)advanceAfterAudio(answerPlayback)
  }
  if($('feedback').getBoundingClientRect().bottom>innerHeight)$('feedback').scrollIntoView({block:'nearest'})

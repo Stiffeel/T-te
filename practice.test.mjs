@@ -477,6 +477,13 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  run("home();put('round',null);start('ink',-1,-1,2)")
  assert.equal($('writeActions').textContent,'下一题')
  assert(drawn.includes(run('x.ar')))
+ assert(!$('shareInk').hidden)
+ const originalCanvas=canvas.getContext
+ canvas.getContext=()=>({getImageData:()=>({data:new Uint8ClampedArray(4)})})
+ $('shareInk').onclick()
+ await until(()=>document.querySelector('.inkPreview')?.textContent.includes('还没有笔迹'))
+ document.querySelector('.inkPreview').close()
+ canvas.getContext=originalCanvas
  const presetButtons=document.querySelectorAll('.penPresets button')
  assert.equal(presetButtons[1].getAttribute('aria-pressed'),'true')
  presetButtons[2].onclick()
@@ -505,6 +512,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  drawn.length=boxes.length=0
  await run("start('inkListen',-1,-1,1)")
  await until(()=>run('started>0')&&$('paper')&&!$('paper').inert)
+ assert($('shareInk').hidden)
  assert.deepEqual(drawn,[])
  assert.deepEqual(boxes,[[20,40,680,120]])
  assert(!$('parts')&&!$('field')&&!$('task').querySelector('.ar'))
@@ -522,7 +530,42 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  surface.onpointerdown(pen)
  assert(run('ink.active()&&ink.dirty()'))
  run('ink.finishStroke()')
+ assert(!$('shareInk').hidden)
+ const layers=[],shared=[]
+ const getContext=canvas.getContext
+ ctx.File=File
+ ctx.navigator.canShare=({files})=>files.length===1&&files[0].type==='image/png'
+ ctx.navigator.share=async({files})=>shared.push(...files)
+ canvas.getContext=()=>({...getContext(),scale(){},fillRect(){},drawImage(layer){layers.push(layer)},
+ getImageData:()=>({data:new Uint8ClampedArray([10,20,30,255])})})
+ canvas.toBlob=function(cb,type){
+ assert.equal(this.width,1600)
+ assert.equal(this.height,1840)
+ cb(new Blob([new Uint8Array([137,80,78,71])],{type}))
+ }
+ $('shareInk').onclick()
+ await until(()=>document.querySelector('.inkPreview img')?.src)
+ const preview=document.querySelector('.inkPreview')
+ assert.equal(drawn.at(-1),run('x.ar'))
+ assert.equal(layers[0],$('paper').querySelector('canvas'))
+ assert.equal(layers[1],surface)
+ assert.equal(shared.length,0)
+ assert.equal(preview.querySelector('a').href,preview.querySelector('img').src)
+ assert.match(preview.querySelector('a').download,/\.png$/)
+ await preview.querySelector('.primary').onclick()
+ assert.equal(shared[0].type,'image/png')
+ preview.close()
+ assert(!document.querySelector('.inkPreview'))
+ assert(!$('paper').inert)
  await run('answer(false)')
+ assert(!$('shareInk').hidden)
+ assert(!run('answerPlayback.advance'))
+ delete ctx.navigator.share
+ $('shareInk').onclick()
+ await until(()=>document.querySelector('.inkPreview img')?.src)
+ assert(document.querySelector('.inkPreview .primary').hidden)
+ assert(!document.querySelector('.inkPreview a').hidden)
+ document.querySelector('.inkPreview').close()
  assert($('paper').inert)
  assert.equal($('skip').style.display,'none')
  surface.onpointerdown(pen)
@@ -537,6 +580,8 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  run("reviewDialog.close();home();start('blind')")
  checkWritingSkip()
  assert($('parts')&&$('paper').inert)
+ assert($('shareInk').hidden)
+ console.log('PASS local ink preview, layer order, explicit sharing, empty sheet and PNG fallback')
  run('home()')
  console.log('PASS ungraded tracing, audio-only handwriting, self-rating, review, and exclusion from mixed settings and resumed rounds')
 }

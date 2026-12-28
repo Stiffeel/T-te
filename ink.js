@@ -254,9 +254,71 @@ window.makeInk=function(host,word,blind){
  document.addEventListener('visibilitychange',release,opts)
  const observer=new ResizeObserver(resize);observer.observe(host);resize();controls()
  return {
+ share:word=>previewInk(word,base,c),
  finishStroke:release,
  active:()=>!!active,
  dirty:()=>history.length>0||redo.length>0,
  destroy(){release();abort.abort();observer.disconnect();history=[];redo=[];host.replaceChildren()}
  }
+}
+
+// Rasterize only the word and the two paper layers, never the surrounding page.
+async function inkCard(word,paper,strokes){
+ const pixels=strokes.getContext('2d').getImageData(0,0,strokes.width,strokes.height).data
+ if(!new Uint32Array(pixels.buffer).some(v=>v!==0))return null
+ const card=document.createElement('canvas')
+ card.width=1600;card.height=1840
+ const ctx=card.getContext('2d')
+ try{
+ ctx.scale(2,2)
+ ctx.fillStyle='#fffcf5';ctx.fillRect(0,0,800,920)
+ ctx.fillStyle='#244b42';ctx.font='600 28px system-ui, sans-serif'
+ ctx.fillText('Töte',40,55)
+ ctx.fillStyle='#c8d4cb';ctx.fillRect(124,44,636,1)
+ ctx.fillStyle='#153e34';ctx.direction='rtl';ctx.textAlign='center'
+ let size=78
+ do{ctx.font=size+'px "Noto Naskh Arabic","Geeza Pro",Tahoma,"Segoe UI",Arial,sans-serif';size-=2}
+ while(size>14&&ctx.measureText(word).width>700)
+ ctx.fillText(word,400,146,700)
+ ctx.strokeStyle='#d5dad3';ctx.lineWidth=1
+ ctx.strokeRect(39.5,197.5,721,683)
+ ctx.drawImage(paper,40,198,720,682)
+ ctx.drawImage(strokes,40,198,720,682)
+ return await new Promise((resolve,reject)=>card.toBlob(blob=>blob?resolve(blob):reject(Error('PNG')),'image/png'))
+ }finally{card.width=card.height=0}
+}
+
+async function previewInk(word,paper,strokes){
+ const dialog=document.createElement('dialog')
+ dialog.className='inkPreview'
+ dialog.setAttribute('aria-label','分享笔迹')
+ dialog.innerHTML='<div class="row"><h2>分享笔迹</h2><button class="flat">关闭</button></div><img hidden alt="托特文原词和本题手写练习"><small role="status">正在生成图片…</small><div class="tools"><a hidden>保存 PNG</a><button hidden class="primary">分享</button></div>'
+ const img=dialog.querySelector('img'),notice=dialog.querySelector('small')
+ const save=dialog.querySelector('a'),share=dialog.querySelector('.primary')
+ let url
+ dialog.querySelector('.flat').onclick=()=>dialog.close()
+ dialog.onclose=()=>{if(url)URL.revokeObjectURL(url);dialog.remove()}
+ document.body.appendChild(dialog)
+ dialog.showModal()
+ try{
+ const blob=await inkCard(word,paper,strokes)
+ if(!dialog.open)return
+ if(!blob){notice.textContent='纸上还没有笔迹，先写几笔吧。';return}
+ url=URL.createObjectURL(blob)
+ img.src=save.href=url
+ save.download='Tote-'+Date.now()+'.png'
+ img.hidden=save.hidden=false
+ notice.textContent='可保存图片，也可以长按图片分享。'
+ if(!navigator.share||!navigator.canShare||typeof File==='undefined')return
+ const files=[new File([blob],save.download,{type:'image/png'})]
+ if(!navigator.canShare({files}))return
+ notice.textContent='图片在本机生成，确认分享后才会发送。'
+ share.onclick=async()=>{
+ share.disabled=true
+ try{await navigator.share({files})}
+ catch(error){if(error.name!=='AbortError')notice.textContent='无法打开系统分享，请先保存 PNG。'}
+ finally{share.disabled=false}
+ }
+ share.hidden=false
+ }catch{notice.textContent=url?'请保存 PNG 后分享。':'生成图片失败，请关闭后重试。'}
 }
