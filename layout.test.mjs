@@ -23,6 +23,7 @@ try{
  if(width>700)views.push('settings','special','letter','copy','toCy','fromZh','toZh','ink','blind','inkListen','read','mix','summary')
  for(const view of views){
  await page.evaluate(async key=>{
+ if(key==='fromZh')window.appendEvents(words.slice(0,4).flatMap(w=>['listen','toCy','join'].map((mode,i)=>({item:w.id,mode,skill:'recognition',time:Date.now()+i,ms:1000,ok:true}))))
  if(key==='stats')window.appendEvents(words.slice(0,4).map((w,i)=>({item:w.id,time:Date.now()+i,skill:'handwriting',ok:false})))
  window.home()
  localStorage.removeItem('tote.round')

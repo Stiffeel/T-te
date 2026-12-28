@@ -358,6 +358,11 @@ console.log('PASS grouped weak skills, drill selection, unified progress and ret
 
 run("home();put('round',null);special()")
 assert.match(document.querySelector('.modeList').textContent,/释义辨析汉语选托特文托特文选汉语/)
+const prepMeaning=`appendEvents(words.slice(0,5).flatMap(w=>['listen','toCy','join'].map((mode,i)=>({item:w.id,mode,skill:'recognition',time:Date.now()+i,ok:true,ms:1400}))))`
+run("prefs.mix=['toZh','copy'];start('mix')")
+assert.equal(run('s.activeModes.join()'),'copy')
+run("home();put('round',null)")
+run(prepMeaning)
 for(const mode of ['fromZh','toZh']){
  run("home();put('round',null);calls=[];prefs.answerAudio=true;prefs.auto=false;speech.configured=true")
  await run("start('"+mode+"',-1,-1,2)")
@@ -438,6 +443,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  assert.equal(run('s.mode'),mode)
  run("home();put('round',null)")
  }
+ run(prepMeaning)
  await run("start('toZh')")
  await run("answer(false)")
  assert.equal(run('speaker.src'),'data:audio/mpeg;base64,'+pack[run('x.id')][1])
@@ -462,7 +468,7 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  ctx.window.addEventListener=()=>{}
  const canvas=Object.getPrototypeOf(document.createElement('canvas'))
  Object.defineProperty(canvas,'clientWidth',{configurable:true,get:()=>720})
- canvas.getContext=()=>({setTransform(){},strokeRect(...args){boxes.push(args)},fillText(t){drawn.push(t)},measureText:()=>({width:100}),moveTo(){},lineTo(){},quadraticCurveTo(){},beginPath(){},setLineDash(){},arc(){},fill(){},stroke(){},clearRect(){}})
+ canvas.getContext=()=>({drawImage(){},setTransform(){},strokeRect(...args){boxes.push(args)},fillText(t){drawn.push(t)},measureText:()=>({width:100}),moveTo(){},lineTo(){},quadraticCurveTo(){},beginPath(){},setLineDash(){},arc(){},fill(){},stroke(){},clearRect(){}})
  run(readFileSync('ink.js','utf8'))
  run("home();sessionStorage.removeItem('token');put('round',null);replay([]);prefs.autoplay=false;trainingSettings()")
  const mixed=document.querySelector('.trainingPrefs .settingsPane')
@@ -488,6 +494,17 @@ console.log('PASS soft vowels, reference combinations, stable replay text and pe
  assert.equal(presetButtons[1].getAttribute('aria-pressed'),'true')
  presetButtons[2].onclick()
  assert.equal(run("get('prefs').stability"),94)
+ const auto=document.querySelector('.strokeOptions input[type=checkbox]')
+ const strength=document.querySelector('.strokeOptions input[name=smoothing]')
+ const taper=document.querySelector('.strokeOptions input[name=taper]')
+ assert.equal(+taper.value,70)
+ auto.checked=false;auto.onchange()
+ assert(strength.disabled)
+ assert.equal(run("get('prefs').autoSmooth"),false)
+ auto.checked=true;auto.onchange()
+ assert(!strength.disabled)
+ taper.value='0';taper.oninput();taper.onchange()
+ assert.equal(run("get('prefs').taper"),0)
  const pressure=document.querySelector('.strokeOptions input[name=pressure]')
  pressure.value='0';pressure.oninput();pressure.onchange()
  assert.equal(pressure.nextElementSibling.textContent,'0%')

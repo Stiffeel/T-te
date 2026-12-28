@@ -6,7 +6,8 @@ import {once} from 'node:events'
 import {service} from './server.mjs'
 
 const read=f=>readFileSync(f,'utf8')
-const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks})')
+const warm=";appendEvents(words.flatMap(w=>['listen','toCy','join'].map((mode,i)=>({item:w.id,mode,skill:'recognition',time:100+i,ok:true,ms:1700}))))"
+const {choiceSet,forms,letters,words,align,hasChoices,preserveMarks}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+warm+';({choiceSet,forms,letters,words,align,hasChoices,preserveMarks})')
 for(const [cy,cue] of Object.entries({й:'иии',е:'ее',у:'ууу',ұ:'ұұ'}))assert.equal(letters.find(l=>l.cy===cy).cue,cue)
 for(const x of letters){
  for(let pos=-1;pos<forms(x.ar).length;pos++){
@@ -42,7 +43,7 @@ for(const x of words){
 console.log('PASS all legal letter positions, four distinct letters and Cyrillic choices')
 
 {
- const {words,resetChoices,choiceSet}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({words,resetChoices,choiceSet})')
+ const {words,resetChoices,choiceSet}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+warm+';({words,resetChoices,choiceSet})')
  const x=words[0]
  const duplicates=[{...x,ar:'اناب',zh:'妈妈、母亲'}, {...x,ar:'انات',zh:'母 亲。'}, {...x,zh:'妈妈'}]
  words.push(...duplicates)
@@ -119,11 +120,12 @@ try{
 
 // Feed recorded event shapes into the real ink handler and count drawing operations.
 const win=new EventTarget(),doc=new EventTarget()
+doc.createElement=()=>({getContext:()=>({drawImage(){}})})
 runInNewContext(read('engine.js')+'\n'+read('ink.js'),{window:win,document:doc,devicePixelRatio:2,AbortController,
- ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},put:()=>{},locked:false,toggle:()=>''})
+ ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25,taper:0},put:()=>{},locked:false,toggle:()=>''})
 for(let page=0;page<50;page++){
  let dots=0,strokes=0
- const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},quadraticCurveTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
+ const g={setTransform(){},drawImage(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},quadraticCurveTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
  const c=Object.assign(new EventTarget(),{clientWidth:720,getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:720,height:682}),setPointerCapture(){throw Error('capture unavailable')},hasPointerCapture:()=>false})
  const buttons=Array.from({length:5},()=>({setAttribute(){}}))
  const main=new EventTarget(),host={closest:()=>main,querySelectorAll:s=>s==='button'?buttons:s==='canvas'?[c,c]:[],replaceChildren(){}}
@@ -202,7 +204,7 @@ console.log('PASS 50 ink pages, rapid taps, missed down, capture loss, Pencil to
  const tool=Array.from({length:5},()=>({setAttribute(){}}))
  const presets=['跟手','钢笔','更稳'].map(textContent=>({textContent,setAttribute(){}}))
  const paths=[],dots=[]
- const ctx={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},
+ const ctx={setTransform(){},drawImage(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},
  arc(x,y,r){dots.push([x,y,r])},fill(){},stroke(){},clearRect(){paths.length=0;dots.length=0},
  quadraticCurveTo(cx,cy,x,y){paths.push([x,y,this.lineWidth])}}
  const c=Object.assign(new EventTarget(),{clientWidth:720,getContext:()=>ctx,getBoundingClientRect:()=>({left:0,top:0,width:720,height:682})})
@@ -218,7 +220,8 @@ console.log('PASS 50 ink pages, rapid taps, missed down, capture loss, Pencil to
  ink.finishStroke()
  assert.deepEqual(paths.at(-1).slice(0,2),[230,100])
  assert.equal(dots.length,1)
- const sample=paths.slice(10,-2)
+ const sample=paths.slice(10,75)
+ const tip=paths.at(-1)[2]
  const jitter=sample.reduce((sum,p)=>sum+Math.abs(p[1]-100),0)/sample.length
  const widths=sample.map(p=>p[2])
  const spread=Math.max(...widths)-Math.min(...widths)
@@ -227,11 +230,44 @@ console.log('PASS 50 ink pages, rapid taps, missed down, capture loss, Pencil to
  tool[2].onclick();assert.equal(paths.length,0)
  tool[3].onclick();assert.equal(JSON.stringify(paths),before)
  tool[2].onclick()
- return {jitter,spread}
+ return {jitter,spread,tip}
  }
  const [quick,pen,steady]=presets.map(write)
  assert(steady.jitter<pen.jitter&&pen.jitter<quick.jitter&&pen.jitter<.3)
+ assert(pen.tip<steady.tip&&steady.tip<quick.tip)
  assert(steady.spread<pen.spread&&pen.spread<quick.spread)
  ink.destroy()
  console.log('PASS pen presets, end position, stable undo/redo and simulated mean jitter (px)',[quick,pen,steady].map(p=>p.jitter.toFixed(3)))
+}
+
+// Gate both prompts and distractors. Include legacy events with generic skill names.
+{
+ const {words,choiceSet,replay,appendEvents,meaningWords,resetChoices}=runInNewContext(read('bank.js')+'\n'+read('engine.js')+';({words,choiceSet,replay,appendEvents,meaningWords,resetChoices})')
+ let n=0
+ const event=(w,mode,extra={})=>({item:w.id,id:String(++n),time:n,ok:true,ms:1000,skill:'recognition',mode,...extra})
+ const foundation=w=>['listen','toCy','join'].map(m=>event(w,m))
+ const events=words.slice(0,3).flatMap(foundation)
+ const fourth=words[3]
+ events.push(...['fromCy','join','spell','toZh'].map(m=>event(fourth,m)))
+ for(const flag of [{hint:true},{repeat:true},{ok:false},{reason:'retry'},{hard:true}])events.push(event(fourth,'listen',flag))
+ events.push(event(words[4],'dictate'),event(words[4],'fromCy'))
+ replay(events)
+ assert.equal(meaningWords().ready.length,3)
+ assert.equal(meaningWords().fallback.size,0)
+ const final=event(fourth,'dictate')
+ appendEvents([final])
+ assert.equal(meaningWords().fallback.size,4)
+ for(const m of ['toZh','fromZh']){
+ for(const w of words.slice(0,4))assert(choiceSet(w,m).options.every(y=>words.indexOf(y)<4))
+ assert.throws(()=>choiceSet(words[4],m))
+ }
+ appendEvents([event(words[4],'blind')])
+ assert.equal(meaningWords().ready.length,5)
+ replay([...events,final].reverse())
+ assert.equal(meaningWords().fallback.size,4)
+ words.splice(0,1);resetChoices()
+ assert.equal(meaningWords().fallback.size,0)
+ replay([])
+ assert.equal(meaningWords().ready.length,0)
+ console.log('PASS meaning gate, both directions, valid evidence, mixed history, library changes and reset')
 }

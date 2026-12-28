@@ -149,7 +149,7 @@ function trainingSettings(){
  const list=(key,keys)=>keys.map(k=>'<label>'+names[k]+'<input type="checkbox" value="'+k+'" '+(prefs[key].includes(k)?'checked':'')+' onchange="updateTypes(\''+key+'\',this)"></label>').join('')
  page(header('训练偏好','settings()')+'<div class="preferences trainingPrefs">'+
  '<div class="settingsPane"><h3>自适应训练 · 混合题型</h3>'+select('secondsPerItem','每题倒计时',[5,10,15,20,30,45,60,90].map(t=>[t,t+' 秒']),prefs.seconds)+
- '<small>同一组随机混排，每轮各出一次。每组至少覆盖一轮。无可用语音时跳过听力题。</small>'+list('mix',mixTypes)+'</div>'+
+ '<small>同一组随机混排，每轮各出一次。每组至少覆盖一轮。无可用语音时跳过听力题。释义辨析只用已练过听音和字形的词。</small>'+list('mix',mixTypes)+'</div>'+
  '<div class="settingsPane"><h3>首页快捷练习</h3><small>仅调整首页入口，不影响自适应题型。最多 8 项。</small>'+list('pins',Object.keys(tile))+'</div>'+
  '<div class="settingsPane">'+effectPanel()+'</div></div>'+nav(3),'settingsPage')
  $('secondsPerItem').onchange=e=>setPref('seconds',+e.target.value)
@@ -247,6 +247,7 @@ function weakItems(){
  for(const [key,c] of cards){
  if(!c.weak)continue
  const cut=key.lastIndexOf('/'),item=records.get(key.slice(0,cut))
+ if(isMeaning(key.slice(cut+1))&&!meaningWords().fallback.has(item))continue
  if(!active.has(item)||dimensionDue(item.id,key.slice(cut+1)))continue
  if(!byItem.has(item))byItem.set(item,{item,skills:[],due:c.due})
  const entry=byItem.get(item)
@@ -305,11 +306,18 @@ function pool(mode){
  const ids=chapterIds(s.scope)
  a=a.filter(y=>ids.has(y.id))
  }
- if(isMeaning(mode))a=a.filter(w=>glosses.get(w)?.length)
+ if(isMeaning(mode))a=a.filter(w=>meaningWords().fallback.has(w))
  if(['fromCy','join'].includes(mode))a=a.filter(hasChoices)
  if(s.target>=0)a=a.filter(y=>matchesLetter(y,letters[s.target]))
  if(['letter','hearLetter'].includes(mode)&&s.pos>=0)a=a.filter(y=>forms(y.ar)[s.pos])
  return a
+}
+function noMaterial(mode){
+ if(isMeaning(mode)||mode==='mix'&&prefs.mix.every(isMeaning)){
+ const n=meaningWords().ready.length
+ return '先练听音选词和文字转换。每个词独立答对 3 次，两类各至少 1 次。已有 '+n+' 个词达标，需能组成 4 个不同选项。'
+ }
+ return mode==='mix'?'暂无可用题型，请检查语音连接或调整训练偏好。':'当前没有符合条件的材料。'
 }
 function eligibleModes(){
  return prefs.mix.filter(k=>mixTypes.includes(k)&&pool(k).length)
@@ -330,7 +338,7 @@ async function start(mode,target=-1,pos=-1,count=prefs.count,scope=null){
  if(saved&&!confirm('结束暂停的「'+names[saved.mode]+'」，开始新的「'+names[mode]+'」？已提交记录会保留。'))return
  const timed=mode==='mix'
  s={id:uid(),mode,target,pos,timed,count,scope,n:0,historyStart:0,used:[],retry:get('retry.'+mode,[]),limit:prefs.seconds*1000}
- if(mode==='mix'?!eligibleModes().length:!pool(mode).length){s=null;return alert(mode==='mix'?'暂无可用题型，请检查语音连接或调整训练偏好。':'当前没有符合条件的材料。')}
+ if(mode==='mix'?!eligibleModes().length:!pool(mode).length){s=null;return alert(noMaterial(mode))}
  next()
 }
 function resume(){
@@ -371,7 +379,7 @@ async function next(){
  if(mode==='mix'){
  if(loading&&!speech.configured&&prefs.mix.some(auditory)&&!eligibleModes().length){const round=s;await loading;if(s!==round)return}
  const allowed=eligibleModes()
- if(!allowed.length){home();return alert('所选题型暂无可用材料，请检查语音连接或调整训练偏好。')}
+ if(!allowed.length){home();return alert(noMaterial(mode))}
  if(s.current&&(!allowed.includes(s.actual)||!pool(s.actual).some(y=>y.id===s.current))){
  s.current=null;s.elapsed=0;assisted=s.helped=false
  }
@@ -388,7 +396,10 @@ async function next(){
  }
  mode=s.bag.pop()
  }
- }else if(!pool(mode).length)return summary()
+ }else if(!pool(mode).length){
+ if(isMeaning(mode)){put('round',null);home();return alert(noMaterial(mode))}
+ return summary()
+ }
  // A saved question may predate the stricter distractor rules.
  if(s.current&&(isMeaning(s.actual)?!pool(s.actual).some(w=>w.id===s.current):['join','fromCy'].includes(s.actual)&&!hasChoices(records.get(s.current)))){
  s.current=null;s.elapsed=0;assisted=s.helped=false

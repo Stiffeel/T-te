@@ -78,7 +78,23 @@ function dimensionDue(id,m){
  if((m==='join'||m==='fromCy')&&levelOf(state)===3)return Math.min(...dimensions.map(k=>state[k].due))
  return state[dimension(m)]?.due||0
 }
+// Eligibility for meaning questions is independent of long-term mastery.
+// Count the same evidence on replay and on a live answer.
+const foundations=new Map()
+let meaningBank=null
+function trackFoundation(e){
+ if(!e.ok||e.hard||e.reason==='retry')return
+ const sound=['listen','dictate','inkListen'].includes(e.mode)
+ if(!sound&&!['toCy','fromCy','join','spell','flash','blind'].includes(e.mode))return
+ const counts=foundations.get(e.item)||{audio:0,visual:0,ready:false}
+ if(counts.ready)return
+ counts[sound?'audio':'visual']++
+ counts.ready=counts.audio>0&&counts.visual>0&&counts.audio+counts.visual>=3
+ foundations.set(e.item,counts)
+ if(counts.ready)meaningBank=null
+}
 function replay(events){
+ foundations.clear();meaningBank=null
  mastery.clear()
  cards.clear();encountered.clear();seen.clear();recent.length=0;errors.clear()
  appendEvents(events.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id)))
@@ -93,6 +109,7 @@ function appendEvents(events){
  if(e.wrong)errors.set(e.item+'/'+e.wrong,(errors.get(e.item+'/'+e.wrong)||0)+1)
  recent.push(e);if(recent.length>500)recent.shift()
  if(['copy','trace'].includes(e.skill)||e.hint||e.repeat)continue
+ trackFoundation(e)
  trackMastery(e)
  let c=cards.get(k)||{level:0,due:0}
  if(e.time<c.due){
@@ -167,33 +184,55 @@ function indexGloss(w){
  const parts=(w.zh||'').normalize('NFKC').toLowerCase().split(/[,、;|/]+/u).map(t=>t.replace(/[\s\p{P}]/gu,'')).filter(Boolean)
  glosses.set(w,parts)
 }
-function meaningChoices(x,mode){
- const used=new Set(glosses.get(x)),written=new Set([x.ar])
- // Other entries for the same spelling or gloss must not be alternate correct answers.
+function meaningWords(){
+ if(meaningBank)return meaningBank
+ // Merge possible senses of a spelling to avoid ambiguous four-way choices.
+ const senses=new Map()
  for(const w of words){
- if(w.ar===x.ar)for(const part of glosses.get(w))used.add(part)
- if(glosses.get(w).some(part=>glosses.get(x).includes(part)))written.add(w.ar)
+ if(!senses.has(w.ar))senses.set(w.ar,new Set())
+ for(const part of glosses.get(w))senses.get(w.ar).add(part)
  }
+ const ready=words.filter(w=>foundations.get(w.id)?.ready&&glosses.get(w).length)
+ const fallback=new Map()
+ // Reserve three compatible alternatives per target. Rebuild only on unlock or library edits.
+ if(ready.length>=4)for(const x of ready){
+ const group=[x],used=new Set(senses.get(x.ar))
+ for(const w of ready){
+ const parts=senses.get(w.ar)
+ if([...parts].some(part=>used.has(part)))continue
+ group.push(w)
+ for(const part of parts)used.add(part)
+ if(group.length===4){fallback.set(x,group);break}
+ }
+ }
+ return meaningBank={senses,ready,fallback}
+}
+function meaningChoices(x,mode){
+ const {senses,ready,fallback}=meaningWords()
+ if(!fallback.has(x))throw Error('该词还不能用于释义辨析')
+ const used=new Set(senses.get(x.ar))
  const nearby=mode==='fromZh'?closeWords(x):[]
  const picked=[x]
  function take(candidates){
  for(const {y} of candidates){
- const parts=glosses.get(y)
- if(written.has(y.ar)||!parts.length||parts.some(part=>used.has(part)))continue
- picked.push(y);written.add(y.ar)
+ if(!foundations.get(y.id)?.ready||!glosses.get(y).length)continue
+ const parts=senses.get(y.ar)
+ if([...parts].some(part=>used.has(part)))continue
+ picked.push(y)
  for(const part of parts)used.add(part)
  if(picked.length===4)break
  }
  }
  if(nearby.length)take(shuffle(nearby).sort((a,b)=>a.distance-b.distance))
  if(picked.length<4){
- const rest=shuffle(words).filter(y=>!written.has(y.ar)).map(y=>({y,score:mode==='toZh'?
+ const rest=shuffle(ready).map(y=>({y,score:mode==='toZh'?
  (x.theme&&y.theme===x.theme?0:1):nearDistance(x.ar,y.ar,Math.max(x.ar.length,y.ar.length))*100+Math.abs(x.ar.length-y.ar.length)}))
  take(rest.sort((a,b)=>a.score-b.score))
  }
- return shuffle(picked)
+ return shuffle(picked.length===4?picked:fallback.get(x))
 }
 function resetChoices(){
+ meaningBank=null
  glosses.clear()
  neighbors.clear();nearIndex.clear()
  function add(key,w){
