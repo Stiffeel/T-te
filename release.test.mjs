@@ -120,13 +120,13 @@ try{
 // Feed recorded event shapes into the real ink handler and count drawing operations.
 const win=new EventTarget(),doc=new EventTarget()
 runInNewContext(read('engine.js')+'\n'+read('ink.js'),{window:win,document:doc,devicePixelRatio:2,AbortController,
- ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},locked:false,toggle:()=>''})
+ ResizeObserver:class{observe(){}disconnect(){}},prefs:{pen:true,width:3,smooth:25},put:()=>{},locked:false,toggle:()=>''})
 for(let page=0;page<50;page++){
  let dots=0,strokes=0
- const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
+ const g={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},quadraticCurveTo(){},beginPath(){},setLineDash(){},arc(){},fill(){dots++},stroke(){strokes++},clearRect(){dots=strokes=0}}
  const c=Object.assign(new EventTarget(),{clientWidth:720,getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:720,height:682}),setPointerCapture(){throw Error('capture unavailable')},hasPointerCapture:()=>false})
  const buttons=Array.from({length:5},()=>({setAttribute(){}}))
- const main=new EventTarget(),host={closest:()=>main,querySelectorAll:s=>s==='button'?buttons:[c,c],replaceChildren(){}}
+ const main=new EventTarget(),host={closest:()=>main,querySelectorAll:s=>s==='button'?buttons:s==='canvas'?[c,c]:[],replaceChildren(){}}
  const ink=win.makeInk(host,'قازاق',false)
  const point={pointerType:'pen',pointerId:1,clientX:70,clientY:120,timeStamp:1,pressure:.4,buttons:1,preventDefault(){}}
  c.onpointerdown({...point,pointerType:'touch'})
@@ -195,3 +195,43 @@ for(let page=0;page<50;page++){
  assert.equal(touch('touchstart'),true)
 }
 console.log('PASS 50 ink pages, rapid taps, missed down, capture loss, Pencil touch fallback, selection suppression, palm filtering, undo, redo, reversible clear')
+
+// Replay the same noisy pen stream through each preset, measuring the actual
+// Canvas path commands rather than just checking that slider values changed.
+{
+ const tool=Array.from({length:5},()=>({setAttribute(){}}))
+ const presets=['跟手','钢笔','更稳'].map(textContent=>({textContent,setAttribute(){}}))
+ const paths=[],dots=[]
+ const ctx={setTransform(){},strokeRect(){},fillText(){},measureText:()=>({width:100}),moveTo(){},lineTo(){},beginPath(){},setLineDash(){},
+ arc(x,y,r){dots.push([x,y,r])},fill(){},stroke(){},clearRect(){paths.length=0;dots.length=0},
+ quadraticCurveTo(cx,cy,x,y){paths.push([x,y,this.lineWidth])}}
+ const c=Object.assign(new EventTarget(),{clientWidth:720,getContext:()=>ctx,getBoundingClientRect:()=>({left:0,top:0,width:720,height:682})})
+ const host={querySelectorAll:s=>s==='button'?[...tool,...presets]:s==='canvas'?[c,c]:[],replaceChildren(){}}
+ const ink=win.makeInk(host,null,true)
+ function write(preset){
+ preset.onclick()
+ const point={pointerType:'pen',pointerId:45,clientX:12,clientY:100,timeStamp:1,pressure:.5,buttons:1,preventDefault(){}}
+ c.onpointerdown(point)
+ for(let i=1;i<=80;i++)c.onpointermove({...point,clientX:12+i*2,clientY:i%2?101:99,timeStamp:1+4*i,pressure:i%2?.2:.8})
+ c.onpointermove({...point,timeStamp:330,clientX:230})
+ assert(paths.at(-1)[0]>224,'fast strokes must stay within 6 CSS pixels of the nib')
+ ink.finishStroke()
+ assert.deepEqual(paths.at(-1).slice(0,2),[230,100])
+ assert.equal(dots.length,1)
+ const sample=paths.slice(10,-2)
+ const jitter=sample.reduce((sum,p)=>sum+Math.abs(p[1]-100),0)/sample.length
+ const widths=sample.map(p=>p[2])
+ const spread=Math.max(...widths)-Math.min(...widths)
+ const before=JSON.stringify(paths)
+ presets[0].onclick()
+ tool[2].onclick();assert.equal(paths.length,0)
+ tool[3].onclick();assert.equal(JSON.stringify(paths),before)
+ tool[2].onclick()
+ return {jitter,spread}
+ }
+ const [quick,pen,steady]=presets.map(write)
+ assert(steady.jitter<pen.jitter&&pen.jitter<quick.jitter&&pen.jitter<.3)
+ assert(steady.spread<pen.spread&&pen.spread<quick.spread)
+ ink.destroy()
+ console.log('PASS pen presets, end position, stable undo/redo and simulated mean jitter (px)',[quick,pen,steady].map(p=>p.jitter.toFixed(3)))
+}

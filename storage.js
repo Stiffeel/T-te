@@ -1,7 +1,7 @@
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
 function get(k,d){try{return JSON.parse(localStorage.getItem('tote.'+k))??d}catch{return d}}
 function put(k,v){localStorage.setItem('tote.'+k,JSON.stringify(v))}
-const prefs=get('prefs',{count:30,auto:true,layout:0,live:true,pen:navigator.maxTouchPoints>1&&screen.width>=744,width:3,smooth:25})
+const prefs=get('prefs',{count:30,auto:true,layout:0,live:true,pen:navigator.maxTouchPoints>1&&screen.width>=744,width:3,stability:72,pressure:45})
 const device=get('device',uid())
 let db,statusText='仅本机',busy=false
 function transact(fn,withReview=false){

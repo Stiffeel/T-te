@@ -247,7 +247,7 @@ main>nav button{padding-block:5px}
  .paper details{padding:0 6px 0 0}
  .paper summary{white-space:nowrap}
  .paper .strokeOptions{position:absolute;inset:56px 0 auto;z-index:2;background:#fffcf5;padding:6px 14px;border-block:1px solid var(--line)}
- .paper .strokeOptions label{padding-block:6px}
+ .paper .strokeOptions label{padding-block:0}
  .inkSurface{grid-column:1/-1}
 }
 @media (min-width:760px) and (orientation:landscape){
@@ -499,3 +499,12 @@ main>nav button{padding-block:5px}
 .masteryTabs button[aria-pressed=true]{background:var(--green);color:white}
 .masteryRow{grid-template-columns:repeat(3,1fr);margin:4px 0;text-align:center;background:#edf4f0;border-radius:10px;padding:6px}
 .masteryRow small{font-size:.8rem;color:var(--green)}
+
+.paper .strokeOptions{padding-bottom:10px;max-height:min(65dvh,100%);overflow:auto;overscroll-behavior:contain}
+.paper .strokeOptions label{min-height:44px;font-size:.88rem}
+.paper .strokeOptions input[type=range]{flex:1;min-width:50px;accent-color:var(--green);padding:0;touch-action:pan-y}
+.paper .strokeOptions output{width:3em;text-align:right;font-variant-numeric:tabular-nums;color:var(--green)}
+.paper .strokeOptions small{font-size:.77rem;line-height:1.45}
+.paper .penPresets{gap:6px}
+.paper .penPresets button{border-radius:11px;font-size:.9rem}
+@media(min-width:760px){.paper .strokeOptions{max-height:calc(100% - 56px)}}

@@ -1,8 +1,47 @@
 window.makeInk=function(host,word,blind){
  host.className='paper'
- host.innerHTML='<div class="tools">'+['笔','橡皮','撤销','重做','清空'].map(t=>'<button>'+t+'</button>').join('')+'</div><details><summary>笔触设置</summary><div class="strokeOptions">'+toggle('pen','仅触控笔')+'<label>粗细<input type="range" min="1" max="8" value="'+prefs.width+'" oninput="setPref(\'width\',+this.value)"></label><label>平滑<input type="range" min="0" max="65" value="'+prefs.smooth+'" oninput="setPref(\'smooth\',+this.value)"></label></div></details><div class="inkSurface"><canvas></canvas><canvas style="position:absolute;inset:0"></canvas></div>'
+ const presets={
+  '跟手':{stability:32,pressure:55},
+  '钢笔':{stability:72,pressure:45},
+  '更稳':{stability:94,pressure:25}
+ }
+ // Preserve a previously customised smoothing level, migrating the old default to the pen preset.
+ prefs.stability??=prefs.smooth==null||prefs.smooth===25?presets['钢笔'].stability:Math.round(prefs.smooth*100/65)
+ prefs.pressure??=presets['钢笔'].pressure
+ function slider(key,label,min,max,step=1){
+ const unit=max===100?'%':''
+ return '<label>'+label+'<input type="range" name="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+prefs[key]+'"><output>'+prefs[key]+unit+'</output></label>'
+ }
+ host.innerHTML='<div class="tools">'+['笔','橡皮','撤销','重做','清空'].map(t=>'<button>'+t+'</button>').join('')+'</div>'+
+ '<details><summary>笔触设置</summary><div class="strokeOptions">'+
+ '<div class="tools penPresets">'+Object.keys(presets).map(t=>'<button>'+t+'</button>').join('')+'</div>'+
+ slider('width','粗细',1,8,.25)+slider('stability','防抖',0,100)+slider('pressure','压感灵敏度',0,100)+
+ toggle('pen','仅触控笔')+'<small>防抖越高，线条越稳。压感越高，粗细变化越明显。下一笔生效。</small></div></details>'+
+ '<div class="inkSurface"><canvas></canvas><canvas style="position:absolute;inset:0"></canvas></div>'
  const [base,c]=host.querySelectorAll('canvas'),paper=base.getContext('2d'),g=c.getContext('2d')
  const buttons=host.querySelectorAll('button')
+ const presetButtons=Array.from(buttons).slice(5)
+ const sliders=host.querySelectorAll('.strokeOptions input[type=range]')
+ function updateSettings(){
+ for(const el of sliders){
+ el.value=prefs[el.name]
+ el.nextElementSibling.textContent=el.value+(el.name==='width'?'':'%')
+ }
+ for(const button of presetButtons){
+ const preset=presets[button.textContent]
+ button.setAttribute('aria-pressed',String(prefs.stability===preset.stability&&prefs.pressure===preset.pressure))
+ }
+ }
+ for(const button of presetButtons)button.onclick=()=>{
+ Object.assign(prefs,presets[button.textContent])
+ put('prefs',prefs)
+ updateSettings()
+ }
+ for(const el of sliders){
+ el.oninput=()=>{prefs[el.name]=+el.value;updateSettings()}
+ el.onchange=()=>setPref(el.name,+el.value)
+ }
+ updateSettings()
  const W=720,H=682,top=32
  let history=[],redo=[],erase=false,active=null,last=null,rect,previousWidth=0
  function resize(){
@@ -39,19 +78,40 @@ window.makeInk=function(host,word,blind){
  }
  repaint()
  }
+ // Positions are in paper units. Tune stabilisation in CSS pixels so the same
+ // preset feels consistent at different canvas sizes and sample rates.
  function paint(line,p){
- let [x,y,pressure]=p
- const f=last&&!p[4]?line.smooth:0
- x=x*(1-f)+(last?.x||0)*f;y=y*(1-f)+(last?.y||0)*f
- const width=line.erase?32:line.width*(.7+pressure*.65)
+ const [x,y,force,time,end]=p
+ const f=line.erase?0:line.stability
+ const unit=line.unit
  g.globalCompositeOperation=line.erase?'destination-out':'source-over'
- g.strokeStyle='#152e28';g.lineCap='round';g.lineWidth=width
- if(last){
- g.beginPath();g.moveTo(last.x,last.y);g.lineTo(x,y);g.stroke()
- }else{
+ g.strokeStyle='#152e28';g.lineCap='round'
+ if(!last){
+ const width=line.erase?32:line.width*(1+(force-.5)*line.pressure)
  g.fillStyle=g.strokeStyle;g.beginPath();g.arc(x,y,width/2,0,Math.PI*2);g.fill()
+ last={x,y,tipX:x,tipY:y,width,time,force}
+ return
  }
- last={x,y}
+ const dx=x-last.x,dy=y-last.y,distance=Math.hypot(dx,dy)/unit
+ const dt=Math.max(1,Math.min(32,time-last.time))
+ // Ignore tiny tremors relative to the last accepted point, never the first dot.
+ if(!end&&distance<.65*f)return
+ // A lag cap lets the nib catch up immediately on a fast flick.
+ const lag=Math.min(f*(.65+3*f),distance*f*(1.12-.32*Math.min(1,dt/16)))
+ const blend=end||!distance?1:1-Math.min(.88,lag/distance)
+ const px=last.x+dx*blend,py=last.y+dy*blend
+ const pressure=last.force+(force-last.force)*(1-Math.exp(-dt/24))
+ const target=line.width*(1+line.pressure*(pressure-.5))
+ const width=line.erase?32:last.width+(target-last.width)*Math.min(1,dt/14)
+ // Join quadratic segments at a shared tangent. Keep the final point exact.
+ const offset=end||!distance?0:Math.min(.5,1.8*f/distance)
+ const tipX=px-(px-last.x)*offset,tipY=py-(py-last.y)*offset
+ g.lineWidth=(last.width+width)/2
+ g.beginPath();g.moveTo(last.tipX,last.tipY)
+ if(f)g.quadraticCurveTo(last.x,last.y,tipX,tipY)
+ else g.lineTo(tipX,tipY)
+ g.stroke()
+ last={x:px,y:py,tipX,tipY,width,time,force:pressure}
  }
  function repaint(){
  g.clearRect(0,0,W,H)
@@ -68,7 +128,7 @@ window.makeInk=function(host,word,blind){
  buttons[3].disabled=!redo.length
  buttons[4].disabled=!history.length||!!history.at(-1)?.clear
  }
- buttons.forEach((b,i)=>b.onclick=()=>{
+ Array.from(buttons).slice(0,5).forEach((b,i)=>b.onclick=()=>{
  if(active||locked)return
  if(i<2)erase=i===1
  else{
@@ -82,13 +142,17 @@ window.makeInk=function(host,word,blind){
  function sample(e,end=false){
  if(!active||!rect?.width||!rect.height)return
  const line=active.line
- const point=[W*(e.clientX-rect.left)/rect.width,H*(e.clientY-rect.top)/rect.height,e.pressure||line.points.at(-1)?.[2]||.5,e.timeStamp,end]
+ const point=[W*(e.clientX-rect.left)/rect.width,H*(e.clientY-rect.top)/rect.height,Math.min(1,e.pressure||line.points.at(-1)?.[2]||.5),e.timeStamp,end]
  line.points.push(point)
  paint(line,point)
  }
  function release(){
  if(!active)return
  const id=active.id
+ const tail=active.line.points.at(-1)
+ if(tail&&!tail[4]&&active.line.points.length>1){
+ const end=[...tail];end[4]=true;active.line.points.push(end);paint(active.line,end)
+ }
  active=null;last=null
  try{if(id!==null&&c.hasPointerCapture(id))c.releasePointerCapture(id)}catch{}
  controls()
@@ -107,7 +171,8 @@ window.makeInk=function(host,word,blind){
  rect=c.getBoundingClientRect()
  if(!rect.width||!rect.height)return false
  if(active)release()
- const line={erase,width:prefs.width*W/rect.width,smooth:prefs.smooth/100,points:[]}
+ const unit=W/rect.width
+ const line={erase,unit,width:prefs.width*unit,stability:prefs.stability/100,pressure:prefs.pressure/100,points:[]}
  active={id,type,touchId,start:e.timeStamp,line}
  last=null;redo=[];history.push(line)
  sample(e)
